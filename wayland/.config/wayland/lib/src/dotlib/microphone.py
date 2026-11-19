@@ -21,6 +21,9 @@ class Capturing:
     background thread from source-output events."""
 
     RETRY_SECONDS = 5.0
+    # The kernel suffixes the exe of a process whose binary was replaced on disk
+    # while it ran, as an in-place app update does.
+    DELETED = " (deleted)"
 
     log = logging.getLogger(__name__)
 
@@ -65,7 +68,9 @@ class Capturing:
                     while True:
                         self.publish(
                             frozenset(
-                                output.proplist.get("application.process.binary", "")
+                                output.proplist.get(
+                                    "application.process.binary", ""
+                                ).removesuffix(self.DELETED)
                                 for output in pulse.source_output_list()
                             ),
                             True,
