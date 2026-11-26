@@ -511,11 +511,9 @@ class Chime:
         self,
         direction: ChimeDirection = ChimeDirection.UP,
         sample_rate: int = SAMPLE_RATE,
-        bypass_dnd: bool = False,
     ):
         self.direction = direction
         self.sample_rate = sample_rate
-        self.bypass_dnd = bypass_dnd
 
     def _sound(self) -> Path | None:
         """The file to play, or None when nothing should sound."""
@@ -523,7 +521,7 @@ class Chime:
             log.debug("headless: no chime")
             return None
 
-        if not self.bypass_dnd and silenced():
+        if silenced():
             log.debug("do not disturb: no chime")
             return None
 
