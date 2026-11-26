@@ -136,9 +136,6 @@ from .tts import (
     PlayerMode as PlayerMode,
 )
 from .tts import (
-    PrefixReader as PrefixReader,
-)
-from .tts import (
     TeeReader as TeeReader,
 )
 from .tts import (

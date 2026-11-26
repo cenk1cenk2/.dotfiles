@@ -488,17 +488,13 @@ class Chime:
 
     Direction picks the sound: a rising pair for something starting, its
     falling twin for something finished, a single note for something along the
-    way. The files are decoded rather than handed to a theme player, so the
-    sound can be spliced into a raw stream as well as played on its own."""
+    way."""
 
     SOUNDS: ClassVar[dict[ChimeDirection, str]] = {
         ChimeDirection.UP: "device-added",
         ChimeDirection.DOWN: "device-removed",
         ChimeDirection.FLAT: "message",
     }
-    # Kokoro's rate, and the one the TTS player is already configured for. A
-    # standalone chime has no stream to match, so it just needs to be sane.
-    SAMPLE_RATE = 24000
     # A sound this short either plays at once or not at all; a stuck player must
     # not hold up whatever the caller was about to do next.
     TIMEOUT = 5.0
@@ -507,13 +503,8 @@ class Chime:
     # outlives many chimes does not collect a zombie per sound.
     _playing: ClassVar[list[subprocess.Popen[bytes]]] = []
 
-    def __init__(
-        self,
-        direction: ChimeDirection = ChimeDirection.UP,
-        sample_rate: int = SAMPLE_RATE,
-    ):
+    def __init__(self, direction: ChimeDirection = ChimeDirection.UP):
         self.direction = direction
-        self.sample_rate = sample_rate
 
     def _sound(self) -> Path | None:
         """The file to play, or None when nothing should sound."""
@@ -532,53 +523,8 @@ class Chime:
 
         return sound
 
-    def pcm(self) -> bytes:
-        """The sound as raw s16le mono at `sample_rate`.
-
-        Prepending the result to a synthesis stream keeps playback to a single
-        process: no second spawn to race the first, no gap, and it inherits
-        whatever the player is already doing about ducking and loudness.
-
-        Empty when headless or silenced, so a caller can splice it in
-        unconditionally and get silence rather than a sound nobody is there to
-        hear, or wants to."""
-        sound = self._sound()
-        if sound is None:
-            return b""
-
-        cmd = [
-            "ffmpeg",
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-i",
-            str(sound),
-            "-f",
-            "s16le",
-            "-ac",
-            "1",
-            "-ar",
-            str(self.sample_rate),
-            "pipe:1",
-        ]
-        log.debug("spawn: %s", " ".join(cmd))
-        try:
-            proc = subprocess.run(
-                cmd, capture_output=True, timeout=self.TIMEOUT, check=False
-            )
-        except (FileNotFoundError, subprocess.TimeoutExpired) as e:
-            log.warning("chime failed: %s", e)
-            return b""
-
-        log.debug("ffmpeg stderr: %s", proc.stderr.decode(errors="replace"))
-        if proc.returncode != 0:
-            log.warning("chime failed: ffmpeg exited %d", proc.returncode)
-            return b""
-
-        return proc.stdout
-
     def play(self, wait: bool = False) -> None:
-        """Play the sound on its own, for a caller with no stream to ride.
+        """Play the sound.
 
         Detached, so the announcement does not delay the thing it announces.
         `wait` is for the callers that need the sound finished before the next

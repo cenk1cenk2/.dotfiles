@@ -88,7 +88,6 @@ from lib import (
     PlayerAdapterPaplay,
     PlayerAdapterPwCat,
     PlayerMode,
-    PrefixReader,
     ResponseFormat,
     SttAdapter,
     SttAdapterHttp,
@@ -2274,18 +2273,14 @@ class Tts:
         try:
             with TtsAdapterHttp(spec).synth(text) as stream:
                 session.set_phase(TtsPhase.SPEAKING)
+                # Before the room is quieted, so the chime is not ducked with
+                # it, and waited out so it does not talk over the first words.
+                Chime(ChimeDirection.UP).play(wait=True)
                 # Quiet the room at playback, not at synthesis: the backend
                 # can take seconds, and pausing before there is anything to
                 # hear just makes the wait silent.
                 self._suppressor.suppress()
                 source = TeeReader(stream, buffer) if buffer else stream
-                # Outside the tee, so the chime is heard but never copied. Raw
-                # samples can only be prepended to raw samples, so a container
-                # format goes without one.
-                if spec.response_format is AudioFormat.PCM:
-                    source = PrefixReader(
-                        Chime(ChimeDirection.UP, spec.sample_rate).pcm(), source
-                    )
                 source = OnsetReader(source, onset)
                 try:
                     written, code = self._player.play(source, spec.sample_rate)

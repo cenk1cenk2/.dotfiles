@@ -161,28 +161,6 @@ class TtsAdapterHttp:
             yield resp
 
 
-class PrefixReader:
-    """Serves `prefix` bytes, then everything from `source`.
-
-    The prefix sits outside any tee the caller wrapped around `source`, so a
-    chime is heard but never lands in the copied audio."""
-
-    def __init__(self, prefix: bytes, source: ByteStream):
-        self._prefix = memoryview(prefix)
-        self._source = source
-
-    def read(self, size: int = -1) -> bytes:
-        if self._prefix:
-            if size < 0:
-                chunk, self._prefix = bytes(self._prefix), memoryview(b"")
-                return chunk + self._source.read(size)
-            chunk = bytes(self._prefix[:size])
-            self._prefix = self._prefix[size:]
-            return chunk
-
-        return self._source.read(size)
-
-
 class LevelReader:
     """Readable wrapper holding the peak level of the samples passing through.
 
