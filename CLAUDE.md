@@ -995,7 +995,7 @@ not set. Read the active line, never the comment above it.
   the hold hint along the bottom, or the label along the top, which the image
   then draws itself since OpenDeck's title takes no colour. Every key that
   follows focus goes through `override`, so yellow writing always means "this
-  now drives <app>". The agents picker's hold, for one, starts Amp's own
+  now drives <app>". The agents picker's press, for one, starts Amp's own
   dictation while an `amp-desktop` window has focus and stops Amp's take
   wherever focus is; otherwise it is the usual stt dictation. Holding the
   shortcut down through `hl.dsp.send_key_state` does not trigger Amp's

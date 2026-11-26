@@ -51,7 +51,7 @@
       "Name": "Agent Picker",
       "UUID": "dev.kilic.agents.picker",
       "Icon": "icons/picker",
-      "Tooltip": "Open the rofi picker over every agent, waiting ones first.",
+      "Tooltip": "Land the take in the current agent; hold to open the rofi picker over every agent, waiting ones first.",
       "DisableAutomaticStates": true,
       "Controllers": [
         "Keypad"

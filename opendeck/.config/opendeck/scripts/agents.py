@@ -125,10 +125,8 @@ class AgentsPlugin(Plugin):
         match key.action:
             case Action.SESSIONS:
                 self.switch(1)
-            case Action.PICKER if self.AMP in self.capturing:
-                self.amp_toggle()
             case Action.PICKER:
-                self.spawn([str(self.PICKER), "pick"])
+                self.dictate()
             case Action.WAITING if key.settings["slot"] == 1:
                 self.cycle()
             case Action.WAITING if (entry := self.agent(key)) is not None:
@@ -146,13 +144,15 @@ class AgentsPlugin(Plugin):
             case Action.SESSIONS:
                 return "previous"
             case Action.PICKER:
-                return "dictate"
+                return "agents"
 
         return "dismiss all" if key.settings["slot"] == 1 else "dismiss"
 
     def hold(self, context: str, key: AgentKey) -> None:
+        if key.action == Action.PICKER and self.AMP in self.capturing:
+            return self.amp_toggle()
         if key.action == Action.PICKER:
-            return self.dictate()
+            return self.spawn([str(self.PICKER), "pick"])
         if key.action == Action.SESSIONS:
             return self.switch(-1)
         if key.settings["slot"] == 1:
@@ -223,7 +223,7 @@ class AgentsPlugin(Plugin):
         if self.AMP in self.capturing:
             return Override(press="amp", hold="amp")
         if self.focus.window_class == self.AMP:
-            return Override(hold="amp")
+            return Override(press="amp")
 
         return NO_OVERRIDE
 
@@ -240,7 +240,7 @@ class AgentsPlugin(Plugin):
 
         The take keeps the enrichment it was started with, since a stop
         override replaces it either way. With nothing recording this opens
-        the picker, as a press does. With Amp's desktop app in focus, one hold
+        the picker, as a hold does. With Amp's desktop app in focus, one press
         starts Amp's own dictation and the next stops it and sends."""
         if self.AMP in self.capturing or self.focus.window_class == self.AMP:
             return self.amp_toggle()
