@@ -1174,6 +1174,13 @@ owns.
   `opencode plugin list` shows whether it was found. `opencode run` loads no
   client plugins and never notifies.
 
+- **`agents.toml` switches the hook's features per agent type**:
+  `waiting`, `chime`, `bell` and `popup` in a `[vendors.<subcommand>]`
+  table, read by pydantic-settings and all on by default. Amp keeps
+  `waiting` and `bell` and drops `chime` and `popup`, since its desktop
+  app notifies on its own. A file that fails validation logs a warning and
+  falls back to everything on.
+
 - **A hook's `timeout` is a cancel deadline, never a delay**, and
   Claude Code does not enforce it at all on a hook with `async: true`.
   A notification that arrives late is never the timeout's doing.

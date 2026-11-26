@@ -1,0 +1,12 @@
+# What notify.py does for each agent type, keyed by its subcommand: claude,
+# codex, opencode, amp. Every feature is on unless a table turns it off.
+#
+#   waiting  list the agent as waiting (deck keys, agent picker)
+#   chime    play the alert sound
+#   bell     ring the terminal bell, marking the tmux window and kitty tab
+#   popup    show the desktop notification
+
+# Amp's desktop app notifies on its own.
+[vendors.amp]
+chime = false
+popup = false

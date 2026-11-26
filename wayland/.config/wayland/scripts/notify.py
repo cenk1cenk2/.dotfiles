@@ -35,6 +35,50 @@ from dotlib.notify import (
     Urgency,
     bell,
 )
+from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+    TomlConfigSettingsSource,
+)
+
+
+class Features(BaseModel):
+    """What the hook does for one agent type; everything is on unless its
+    table turns it off."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    waiting: bool = True
+    chime: bool = True
+    bell: bool = True
+    popup: bool = True
+
+
+class Settings(BaseSettings):
+    """`~/.config/wayland/agents.toml`, one `[vendors.<command>]` table per
+    agent type. `AGENTS_VENDORS__AMP__POPUP=true` overrides the file."""
+
+    model_config = SettingsConfigDict(
+        extra="forbid",
+        env_prefix="AGENTS_",
+        env_nested_delimiter="__",
+        toml_file=Path.home() / ".config/wayland/agents.toml",
+    )
+
+    vendors: dict[str, Features] = {}
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        return init_settings, env_settings, TomlConfigSettingsSource(settings_cls)
 
 
 class Notify:
@@ -86,6 +130,7 @@ class Notify:
         message = payload.get("message") or "Waiting for input"
 
         Notify.alarm(
+            kind="claude",
             vendor="Claude Code",
             profile=profile,
             payload=payload,
@@ -130,6 +175,7 @@ class Notify:
                 context = ""
 
         Notify.alarm(
+            kind=ctx.info_name,
             vendor=vendor,
             profile=profile,
             payload=payload,
@@ -190,13 +236,22 @@ class Notify:
     @classmethod
     def alarm(
         cls,
+        kind: str,
         vendor: str,
         profile: str | None,
         payload: dict,
         message: str,
         context: str,
     ) -> None:
-        """Chime, mark the terminal, and pop a popup that focuses on click."""
+        """Chime, mark the terminal, and pop a popup that focuses on click, as
+        far as the agent type's features allow."""
+        try:
+            features = Settings().vendors.get(kind, Features())
+        except ValidationError as e:
+            # A broken file costs a redundant popup, never a missed one.
+            cls.log.warning("agents.toml: %s", e)
+            features = Features()
+
         directory = Path(payload.get("cwd") or "/").name or "/"
 
         urgency = Urgency.NORMAL
@@ -206,25 +261,31 @@ class Notify:
         body = f"{message}\n\n{context}" if context else message
 
         url = payload.get("url")
-        cls.record(
-            vendor,
-            profile,
-            payload.get("session_id"),
-            directory,
-            message,
-            context,
-            urgency == Urgency.CRITICAL,
-            url,
-        )
+        if features.waiting:
+            cls.record(
+                vendor,
+                profile,
+                payload.get("session_id"),
+                directory,
+                message,
+                context,
+                urgency == Urgency.CRITICAL,
+                url,
+            )
 
         label = f" ({profile})" if profile else ""
         # Before the popup rather than after: the popup call blocks for its
         # lifetime waiting on a click, and the sound belongs to its appearance
         # rather than its dismissal.
-        Chime(ChimeDirection.UP, bypass_dnd=urgency == Urgency.CRITICAL).play()
+        if features.chime:
+            Chime(ChimeDirection.UP, bypass_dnd=urgency == Urgency.CRITICAL).play()
         # Marks the tmux window and the kitty tab, which the popup cannot do
         # for a session the user is not currently looking at.
-        bell()
+        if features.bell:
+            bell()
+        if not features.popup:
+            return
+
         clicked = Notification(
             f"{vendor}{label} — {directory}",
             icon="utilities-terminal",

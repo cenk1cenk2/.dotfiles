@@ -44,6 +44,9 @@ dependencies = [
   # GTK4 + gtk4-layer-shell bindings for the overlay daemon. Builds against
   # the system gobject-introspection on first sync.
   "pygobject>=3.58",
+  # Per agent type switches for notify.py, read from a TOML file. The stdlib
+  # tomllib backs the TOML source; the [yaml] extra would need PyYAML.
+  "pydantic-settings>=2.16,<2.17",
 ]
 
 [tool.ty.environment]
