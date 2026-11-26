@@ -7,10 +7,9 @@ audio that belongs to other applications is a different job and lives in
 
 from __future__ import annotations
 
+import configparser
 import logging
-import math
 import os
-import struct
 import subprocess
 import sys
 import threading
@@ -19,6 +18,7 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 from typing import ClassVar
 
 from .desktop import is_headless
@@ -393,6 +393,41 @@ class Notification:
         self._overlay.hide(OverlaySlot.CARD)
 
 
+def silenced() -> bool:
+    """Whether swaync would hide a popup now: do-not-disturb is on or an
+    inhibitor is registered.
+
+    The same test swaync makes before showing one, so a chime goes quiet
+    exactly when its popup does. swaync runs its `scripts` regardless, which
+    is why the sound cannot be handed to it. No swaync answers no."""
+    cmd = [
+        "busctl",
+        "--user",
+        "call",
+        "org.erikreider.swaync.cc",
+        "/org/erikreider/swaync/cc",
+        "org.erikreider.swaync.cc",
+        "GetSubscribeData",
+    ]
+    log.debug("spawn: %s", " ".join(cmd))
+    try:
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=1.0, check=False
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired) as e:
+        log.debug("swaync state unreadable: %s", e)
+        return False
+
+    if proc.returncode != 0:
+        log.debug("busctl stderr: %s", proc.stderr)
+        return False
+
+    # `(bbub) <dnd> <cc_open> <count> <inhibited>`
+    fields = proc.stdout.split()
+
+    return len(fields) == 5 and "true" in (fields[1], fields[4])
+
+
 class ChimeDirection(StrEnum):
     """Rising for something starting, falling for something finished, level for
     something that happened along the way and left the job still running."""
@@ -402,132 +437,157 @@ class ChimeDirection(StrEnum):
     FLAT = "flat"
 
 
+def sound_theme() -> str:
+    """The sound theme GTK is configured with, which is what libcanberra plays
+    from too. `freedesktop` when unset, the spec's own fallback."""
+    settings = configparser.ConfigParser(interpolation=None)
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    settings.read(config / "gtk-3.0" / "settings.ini")
+
+    return settings.get("Settings", "gtk-sound-theme-name", fallback="freedesktop")
+
+
+def sound_file(name: str) -> Path | None:
+    """A freedesktop sound name resolved through the configured theme.
+
+    Follows the sound theme spec the way icon names follow the icon theme: the
+    theme's own directories, then whatever it `Inherits`, then `freedesktop`,
+    so a name the theme lacks degrades to the stock sound instead of nothing."""
+    data_home = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local/share")
+    data_dirs = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    roots = [Path(d) / "sounds" for d in [data_home, *data_dirs.split(":")] if d]
+
+    queue = [sound_theme(), "freedesktop"]
+    seen: set[str] = set()
+    while queue:
+        theme = queue.pop(0)
+        if theme in seen:
+            continue
+        seen.add(theme)
+
+        for root in roots:
+            index = configparser.ConfigParser(interpolation=None)
+            if not index.read(root / theme / "index.theme"):
+                continue
+
+            directories = index.get("Sound Theme", "Directories", fallback="stereo")
+            for directory in directories.split():
+                for extension in (".oga", ".ogg", ".wav"):
+                    candidate = root / theme / directory / f"{name}{extension}"
+                    if candidate.is_file():
+                        return candidate
+
+            inherits = index.get("Sound Theme", "Inherits", fallback="")
+            queue[:0] = [t for t in inherits.split(",") if t]
+
+    return None
+
+
 class Chime:
-    """A short alert tone, generated rather than shipped.
+    """A short alert sound from the desktop's sound theme.
 
-    Root and fifth, an interval that reads as neither happy nor sad - the
-    pairing UI sound design reaches for when a tone has to be neutral. C4 and G4
-    sit low enough not to pierce and well inside the 125Hz-5kHz band earcons are
-    legible in. Direction is the only thing separating the three, which is what
-    the earcon guidelines call a relative judgement: the one job pitch alone is
-    reliably good at."""
+    Direction picks the sound: a rising pair for something starting, its
+    falling twin for something finished, a single note for something along the
+    way. The files are decoded rather than handed to a theme player, so the
+    sound can be spliced into a raw stream as well as played on its own."""
 
-    # Partials of a struck marimba bar, not a sine. The earcon research is blunt
-    # about this - real instrument timbres were recognised significantly better
-    # than sinusoidal tones, and a bar rings at roughly 1:4:10 rather than the
-    # harmonic 1:2:3 a synthesised "bell" reaches for by default.
-    # (frequency ratio, amplitude, decay multiplier)
-    PARTIALS = ((1.0, 1.0, 1.0), (4.0, 0.30, 0.30), (10.0, 0.10, 0.12))
-    NOTES_HZ = (261.63, 392.00)
-    # Gap between strikes. Below the 0.0825s floor the guidelines set for a
-    # complex earcon, which they explicitly relax for one of two notes.
-    NOTE_SECONDS = 0.07
-    DECAY_SECONDS = 0.17
-    # First note louder and last note longer, so the pair lands as one rhythmic
-    # unit rather than two loose beeps.
-    ACCENT = 1.15
-    TAIL = 1.3
-    # Fast, but not instantaneous - a zero-length attack is a click.
-    ATTACK_SECONDS = 0.002
-    # Silence before the first strike, and after the last. PipeWire suspends an
-    # idle sink, and resuming one takes long enough that a tone this short can
-    # be half over before the device is producing sound - so the opening note
-    # simply is not there. The lead-in gives the sink something to wake up on;
-    # the tail gives the buffer time to drain before `ffplay -autoexit` quits at
-    # input EOF. Neither is audible, and neither lengthens the tone itself.
-    LEAD_SECONDS = 0.12
-    PAD_SECONDS = 0.06
-    # Peak level after normalisation. Quiet relative to speech: a level filter
-    # sees the pair together, and a loud chime would drag the voice down with it.
-    GAIN = 0.22
+    SOUNDS: ClassVar[dict[ChimeDirection, str]] = {
+        ChimeDirection.UP: "device-added",
+        ChimeDirection.DOWN: "device-removed",
+        ChimeDirection.FLAT: "message",
+    }
     # Kokoro's rate, and the one the TTS player is already configured for. A
     # standalone chime has no stream to match, so it just needs to be sane.
     SAMPLE_RATE = 24000
-    # A tone this short either plays at once or not at all; a stuck player must
+    # A sound this short either plays at once or not at all; a stuck player must
     # not hold up whatever the caller was about to do next.
     TIMEOUT = 5.0
 
     # Detached players still sounding. Swept on the next call, so a caller that
-    # outlives many chimes does not collect a zombie per tone.
+    # outlives many chimes does not collect a zombie per sound.
     _playing: ClassVar[list[subprocess.Popen[bytes]]] = []
 
     def __init__(
         self,
         direction: ChimeDirection = ChimeDirection.UP,
         sample_rate: int = SAMPLE_RATE,
+        bypass_dnd: bool = False,
     ):
         self.direction = direction
         self.sample_rate = sample_rate
+        self.bypass_dnd = bypass_dnd
 
-    def _notes(self) -> tuple[float, ...]:
-        if self.direction is ChimeDirection.DOWN:
-            return tuple(reversed(self.NOTES_HZ))
-        if self.direction is ChimeDirection.FLAT:
-            # The root struck twice, so the rhythm and register match its
-            # siblings exactly and only the contour tells them apart.
-            return (self.NOTES_HZ[0],) * len(self.NOTES_HZ)
+    def _sound(self) -> Path | None:
+        """The file to play, or None when nothing should sound."""
+        if is_headless():
+            log.debug("headless: no chime")
+            return None
 
-        return self.NOTES_HZ
+        if not self.bypass_dnd and silenced():
+            log.debug("do not disturb: no chime")
+            return None
+
+        name = self.SOUNDS[self.direction]
+        sound = sound_file(name)
+        if sound is None:
+            log.warning("chime missing: no %s in the sound theme", name)
+
+        return sound
 
     def pcm(self) -> bytes:
-        """The tone as raw s16le mono.
+        """The sound as raw s16le mono at `sample_rate`.
 
         Prepending the result to a synthesis stream keeps playback to a single
         process: no second spawn to race the first, no gap, and it inherits
         whatever the player is already doing about ducking and loudness.
 
-        Empty when headless, so a caller can splice it in unconditionally and
-        get silence rather than a tone nobody is there to hear."""
-        if is_headless():
-            log.debug("headless: no chime")
+        Empty when headless or silenced, so a caller can splice it in
+        unconditionally and get silence rather than a sound nobody is there to
+        hear, or wants to."""
+        sound = self._sound()
+        if sound is None:
             return b""
 
-        notes = self._notes()
-        span = self.NOTE_SECONDS * (len(notes) - 1) + self.DECAY_SECONDS * self.TAIL
-        lead = int(self.sample_rate * self.LEAD_SECONDS)
-        total = lead + int(self.sample_rate * (span + self.PAD_SECONDS))
-        attack = max(1, int(self.sample_rate * self.ATTACK_SECONDS))
-        last = len(notes) - 1
-        mix = [0.0] * total
+        cmd = [
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-i",
+            str(sound),
+            "-f",
+            "s16le",
+            "-ac",
+            "1",
+            "-ar",
+            str(self.sample_rate),
+            "pipe:1",
+        ]
+        log.debug("spawn: %s", " ".join(cmd))
+        try:
+            proc = subprocess.run(
+                cmd, capture_output=True, timeout=self.TIMEOUT, check=False
+            )
+        except (FileNotFoundError, subprocess.TimeoutExpired) as e:
+            log.warning("chime failed: %s", e)
+            return b""
 
-        for note, frequency in enumerate(notes):
-            start = lead + int(self.sample_rate * self.NOTE_SECONDS * note)
-            accent = self.ACCENT if note == 0 else 1.0
-            decay = self.DECAY_SECONDS * (self.TAIL if note == last else 1.0)
-            for ratio, amplitude, scale in self.PARTIALS:
-                tau = decay * scale
-                omega = 2.0 * math.pi * frequency * ratio / self.sample_rate
-                for i in range(total - start):
-                    # Test the decay alone, never the attack: the attack ramp
-                    # opens at zero, so a combined test reads the first sample
-                    # as a decayed tail and breaks before the note has begun.
-                    decayed = math.exp(-i / self.sample_rate / tau)
-                    # The tail is inaudible long before the buffer ends;
-                    # stopping here keeps this from being a slow Python loop.
-                    if decayed < 1e-4:
-                        break
-                    envelope = min(1.0, i / attack) * decayed
-                    mix[start + i] += (
-                        accent * amplitude * envelope * math.sin(omega * i)
-                    )
+        log.debug("ffmpeg stderr: %s", proc.stderr.decode(errors="replace"))
+        if proc.returncode != 0:
+            log.warning("chime failed: ffmpeg exited %d", proc.returncode)
+            return b""
 
-        # Normalise to the peak rather than trusting the partials to sum to
-        # something predictable, so the level is the same whatever they are set
-        # to.
-        scale = self.GAIN / max(max(abs(v) for v in mix), 1e-9) * 32767
-
-        return struct.pack(f"<{total}h", *(int(v * scale) for v in mix))
+        return proc.stdout
 
     def play(self, wait: bool = False) -> None:
-        """Play the tone on its own, for a caller with no stream to ride.
+        """Play the sound on its own, for a caller with no stream to ride.
 
-        Detached, so the announcement does not delay the thing it announces:
-        the popup or the write behind a chime lands a third of a second sooner.
-        `wait` is for the callers that need the tone finished before the next
+        Detached, so the announcement does not delay the thing it announces.
+        `wait` is for the callers that need the sound finished before the next
         line runs - suppression about to duck it, or a player about to take the
         sink."""
-        pcm = self.pcm()
-        if not pcm:
+        sound = self._sound()
+        if sound is None:
             return
 
         cmd = [
@@ -537,24 +597,13 @@ class Chime:
             "error",
             "-nodisp",
             "-autoexit",
-            "-f",
-            "s16le",
-            "-ar",
-            str(self.sample_rate),
-            "-ch_layout",
-            "mono",
-            "-i",
-            "pipe:0",
+            str(sound),
         ]
         log.debug("spawn: %s", " ".join(cmd))
         if wait:
             try:
                 subprocess.run(
-                    cmd,
-                    input=pcm,
-                    capture_output=True,
-                    timeout=self.TIMEOUT,
-                    check=False,
+                    cmd, capture_output=True, timeout=self.TIMEOUT, check=False
                 )
             except (FileNotFoundError, subprocess.TimeoutExpired) as e:
                 log.warning("chime failed: %s", e)
@@ -565,18 +614,12 @@ class Chime:
         try:
             player = subprocess.Popen(
                 cmd,
-                stdin=subprocess.PIPE,
+                stdin=subprocess.DEVNULL,
                 stdout=sys.stderr,
                 stderr=sys.stderr,
                 start_new_session=True,
             )
-            assert player.stdin is not None
-            # The whole tone goes over in one write with nothing reading yet:
-            # a fifth of a second of 16-bit mono sits well inside the 64KiB a
-            # pipe buffers before it blocks.
-            player.stdin.write(pcm)
-            player.stdin.close()
-        except (FileNotFoundError, BrokenPipeError) as e:
+        except FileNotFoundError as e:
             log.warning("chime failed: %s", e)
             return
 

@@ -17,6 +17,7 @@ clamav
 cliphist
 clipse
 cmake
+cosmic-sound-theme
 cpio
 cronie
 cups

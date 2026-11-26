@@ -221,7 +221,7 @@ class Notify:
         # Before the popup rather than after: the popup call blocks for its
         # lifetime waiting on a click, and the sound belongs to its appearance
         # rather than its dismissal.
-        Chime(ChimeDirection.UP).play()
+        Chime(ChimeDirection.UP, bypass_dnd=urgency == Urgency.CRITICAL).play()
         # Marks the tmux window and the kitty tab, which the popup cannot do
         # for a session the user is not currently looking at.
         bell()
