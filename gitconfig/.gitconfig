@@ -38,6 +38,9 @@
   root = rev-parse --show-toplevel
   origin = git remote get-url origin
   b = "!batdiff"
+  t = "!delta tui"
+  dft = -c diff.external=difft diff --ext-diff
+  dshow = -c diff.external=difft show --ext-diff
 
 [safe]
   directory = /home/cenk/.config/nvim
@@ -46,12 +49,18 @@
   pager = delta
   attributesfiles = ~/.gitattributes
 
+# difftastic exists only in delta's TUI, which pages these on a terminal
+[pager]
+  diff = delta tui --quit-if-one-screen
+  show = delta tui --quit-if-one-screen
+  log = delta tui --quit-if-one-screen
+
 [interactive]
   diffFilter = delta --color-only --features=interactive
 
 [delta]
   dark = true
-  features = decorations
+  features = decorations difftastic
   navigate = true
   line-numbers = true
   zero-style = dim syntax
@@ -99,6 +108,9 @@ cmd = "nvim -b -d \"$LOCAL\" \"$REMOTE\""
 
 [difftool "delta"]
   cmd = "delta --paging=never \"$LOCAL\" \"$REMOTE\""
+
+[difftool "difftastic"]
+  cmd = "difft \"$LOCAL\" \"$REMOTE\""
 
 [merge]
   tool = diffview
