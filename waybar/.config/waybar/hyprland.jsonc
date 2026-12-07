@@ -156,6 +156,7 @@
     "modules": [
       "custom/remote",
       "privacy",
+      "pulseaudio#source",
       "pulseaudio#sink",
       "backlight",
       "battery",
@@ -313,13 +314,12 @@
   // is the source's. The source level reaches "format" only as
   // {format_source}, or as {source_volume}.
   //
-  // Not in group/status: add "pulseaudio#source" there to show it. It is
-  // event-driven and starts no process, but always shown, since the built-in
-  // module cannot hide itself while the mic is idle; privacy's audio-in icon
-  // covers "something is recording". style.css already colours it muted.
+  // Shown only while the mic is muted: an empty format-source leaves the label
+  // empty, which hides the module. Event-driven, starts no process; privacy's
+  // audio-in icon covers "something is recording".
   "pulseaudio#source": {
     "format": "{format_source}",
-    "format-source": "󰍬 {volume}%",
+    "format-source": "",
     "format-source-muted": "󰍭",
     "tooltip-format": "󰍬 {source_volume}%",
     "on-click": "~/.config/hypr/scripts/launch-app.py audio_mixer",
