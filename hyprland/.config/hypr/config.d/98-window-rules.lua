@@ -286,3 +286,13 @@ hl.window_rule({
   opaque = true,
   render_unfocused = true,
 })
+
+-- render.cm_auto_hdr offers HDR to a fullscreen window and switches the monitor
+-- when the window takes it. Chromium takes it, so a fullscreen YouTube video
+-- flips the screen to HDR. Keep such windows in SDR; games, mpv and moonlight
+-- still switch.
+hl.window_rule({
+  name = "no-auto-hdr",
+  match = { class = "^(brave-browser)$" },
+  no_auto_hdr = true,
+})
