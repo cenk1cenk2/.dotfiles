@@ -43,12 +43,12 @@
       "wet": 0.0,
       "attack": 1.0,
       "release": 250.0,
-      "curve-threshold": -50.0,
+      "curve-threshold": -36.0,
       "curve-zone": -6.0,
       "hysteresis": true,
       "hysteresis-threshold": -6.0,
       "hysteresis-zone": -6.0,
-      "reduction": -30.0,
+      "reduction": -72.0,
       "makeup": 0.0,
       "stereo-split": false,
       "hpf-mode": "Off",
@@ -220,12 +220,12 @@
     "plugins_order": [
       "stereo_tools#0",
       "rnnoise#0",
-      "gate#0",
       "equalizer#0",
       "compressor#0",
       "deesser#0",
       "equalizer#1",
-      "limiter#0"
+      "limiter#0",
+      "gate#0"
     ],
     "equalizer#1": {
       "bypass": false,
