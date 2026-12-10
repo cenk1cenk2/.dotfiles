@@ -33,6 +33,7 @@ ethtool
 ffmpeg
 findutils
 fprintd
+fwupd
 gawk
 geoclue
 git
