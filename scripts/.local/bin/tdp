@@ -864,6 +864,12 @@ class Tdp:
         pci_ids = (
             [self.nvidia_gpu_pci_id(pci_id)] if pci_id else self.nvidia_gpu_pci_ids()
         )
+        # The firmware removes the dGPU from the PCI bus in integrated mode, so its
+        # presence is the real mode; bat's BIOS page can show a stale selection.
+        self.console.print(
+            "Graphics mode: "
+            + ("[bold green]hybrid[/]" if pci_ids else "[bold yellow]integrated[/]")
+        )
         if not pci_ids:
             self.console.print("[yellow]No visible NVIDIA GPU PCI devices.[/]")
             if smi == SmiMode.YES and shutil.which("nvidia-smi"):
