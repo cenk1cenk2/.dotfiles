@@ -123,11 +123,20 @@ window#waybar .modules-right {
  * Individual modules - default styling
  * -------------------------------------------------------------------------- */
 
-/* Every module, top level or inside a group, sits in an eventbox "widget".
- * Id rules below still win on specificity. */
+/* Every top-level module sits in an eventbox "widget". Id rules below still
+ * win on specificity. */
 widget > * {
   padding: 0 4px;
   border-radius: 8px;
+  background-clip: padding-box;
+  color: @theme_unfocused_text_color;
+}
+
+/* A label module inside a group sits straight in the group's box, so the
+ * rule above misses it. Its tile is a smaller one nested in the island. */
+widget > box > label {
+  padding: 0 2px;
+  border-radius: 4px;
   background-clip: padding-box;
   color: @theme_unfocused_text_color;
 }
@@ -307,12 +316,12 @@ widget > * {
  * labels. */
 widget > box {
   background-color: @bg_color_200;
-  padding: 0 4px;
 }
 
 /* Groups take no spacing option, so modules inside an island abut and
  * coloured states run together without this. */
-widget widget > * {
+widget widget > *,
+widget > box > label {
   margin: 0 1px;
 }
 

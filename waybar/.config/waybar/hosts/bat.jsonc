@@ -1,0 +1,10 @@
+{
+  // Hybrid laptop: the GPU slot shows whether the dGPU is runtime-suspended
+  // instead of its temperature, since reading a temperature would wake it.
+  "custom/gpu": {
+    "return-type": "json",
+    "restart-interval": 2,
+    "format": "{}",
+    "exec": "systemctl --user start waybar-watch@dgpu.service; ~/.config/waybar/tail.sh dgpu",
+  },
+}
