@@ -170,6 +170,12 @@
     // back to any LED in the leds subsystem (a NIC or Caps Lock LED on mau5)
     // and shows 0%, and a missing "device" falls back the same way. "hosts"
     // is an allow-list of short hostnames: a laptop needs adding here.
+    //
+    // Each poll re-reads every backlight, nvidia_0 included, and that read
+    // is an RM call that resets the dGPU's runtime-PM idle timer: the 2 s
+    // default kept bat's dGPU awake for the whole session. Brightness
+    // writes emit a udev change event, which refreshes the module anyway.
+    "interval": 86400,
     "hosts": ["bat", "emanet"],
     "format": "{icon} {percent}%",
     "format-icons": ["󰃞", "󰃟", "󰃠"],

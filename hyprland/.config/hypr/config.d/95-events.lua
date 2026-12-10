@@ -16,5 +16,6 @@ end)
 -- `dpms("on")` blanks an already-lit panel.
 hl.bind("switch:off:Lid Switch", function()
   hl.dispatch(hl.dsp.dpms({ action = "on" }))
-  hl.exec_cmd("brightnessctl -r")
+  -- Not the default device: that is nvidia_0 on bat, see hypridle.conf.
+  hl.exec_cmd([[sh -c 'brightnessctl -d "$(brightnessctl -l -m -c backlight | grep -v ^nvidia | head -1 | cut -d, -f1)" -r']])
 end, { locked = true })
