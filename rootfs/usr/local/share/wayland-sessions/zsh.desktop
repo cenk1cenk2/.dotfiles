@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Shell (zsh)
+Comment=Login shell on the greeter's TTY, for recovery
+Exec=/usr/bin/zsh -l
+TryExec=/usr/bin/zsh
+Type=Application
