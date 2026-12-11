@@ -124,33 +124,33 @@ cmd = "nvim -b -d \"$LOCAL\" \"$REMOTE\""
 
 [color "status"]
 	branch = 4 normal bold
-	added = 2 normal bold
-	updated = 2 normal bold
+	added = normal bold
+	updated = normal bold
 	localbranch = 4 normal bold
 	changed = 0 3
 	header = normal
-	remotebranch = 6 normal bold
+	remotebranch = 6 normal
 	nobranch = normal bold
-	unmerged = 7 1
+	unmerged = normal 8 bold italic
 	untracked = 8 normal
 [color "branch"]
 	plain = normal
-	remote = 6 normal bold
-	current = 4 2
+	remote = 6 normal
+	current = normal bold
 	local = 4 normal bold
-	upstream = 6 normal bold
+	upstream = 6 normal
 [color "remote"]
 	hint = 8 normal
-	success = 2 normal bold
-	error = 7 1
+	success = normal bold
+	error = normal 8 bold italic
 	warning = 0 3
 [color "interactive"]
 	header = 8 normal bold
-	prompt = 4 2
+	prompt = normal bold
 	help = 8 normal
-	error = 7 1
+	error = normal 8 bold italic
 [color "diff"]
-	commit = 3 0
+	commit = normal
 	newMoved = 11 0
 	oldMovedAlternativeDimmed = 6 0 dim
 	frag = 8 normal
@@ -174,11 +174,11 @@ cmd = "nvim -b -d \"$LOCAL\" \"$REMOTE\""
 	contextDimmed = normal dim
 [color "decorate"]
 	branch = 4 normal bold
-	tag = 5 normal bold
-	remotebranch = 6 normal bold
-	stash = 3 0
+	tag = normal
+	remotebranch = 6 normal
+	stash = normal
 	grafted = normal bold
-	HEAD = 0 2
+	HEAD = normal italic
 
 [includeIf "gitdir/i:~/development/work/"]
   path = ~/development/work/.gitconfig
