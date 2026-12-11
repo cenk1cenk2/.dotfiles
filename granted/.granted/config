@@ -1,0 +1,5 @@
+DefaultBrowser = "BRAVE"
+CustomBrowserPath = "/usr/bin/brave"
+CustomSSOBrowserPath = ""
+Ordering = ""
+ExportCredentialSuffix = ""
