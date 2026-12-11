@@ -68,6 +68,7 @@ tasks:
             fonts
             gitconfig
             gnupg
+            granted
             gtk
             hyprland
             input-remapper
