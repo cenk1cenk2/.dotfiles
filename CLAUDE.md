@@ -91,8 +91,16 @@ not automatically dead — see the kitty section.
 - **PAM unlocks `login` correctly at greetd login**, through the enabled
   `gnome-keyring-daemon.socket`; the `unable to locate daemon control file`
   line before it is the auth stage running before the user manager exists, and
-  the two XDG autostart entries are skipped outside GNOME. Nothing here needs
-  changing.
+  the two XDG autostart entries are skipped outside GNOME.
+- **`org.freedesktop.secrets` activates the systemd unit**: the `dbus` package
+  overrides the system activation file with one carrying
+  `SystemdService=gnome-keyring-daemon.service`. The stock file runs the daemon
+  itself, so after a crash the broker started a second daemon
+  (`dbus-:1.2-org.freedesktop.secrets@0.service`) beside the unit's restart,
+  each locked and prompting. `dbus-broker-launch` logs `Ignoring duplicate
+  name` for the `/usr/share` copy, which is how to check the override took.
+  A daemon restarted after login has lost the PAM password either way and
+  prompts once.
 - **`granted/.granted/config` is stowed**: it holds the browser settings only.
   granted rewrites it in place (`O_TRUNC` through the symlink), so a setting
   changed with `granted` shows up as a repo diff. Credentials and SSO tokens
