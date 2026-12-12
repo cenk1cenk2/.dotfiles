@@ -1,0 +1,56 @@
+pkgname=wine-audio
+_commit=12f38c2c7855fac071255859a13813c2feb9d326
+pkgver=11.0.r1433.g12f38c2c78
+pkgrel=3
+pkgdesc="giang17's Wine fork with Direct2D and DirectComposition work, for Windows audio plugins, in /opt/wine-audio"
+arch=('x86_64')
+url="https://github.com/giang17/wine"
+license=('LGPL-2.1-or-later')
+depends=('freetype2' 'fontconfig' 'libpng' 'libjpeg-turbo' 'giflib' 'gnutls'
+         'alsa-lib' 'libpulse' 'libxcomposite' 'libxcursor' 'libxrandr'
+         'libxi' 'libxinerama' 'vulkan-icd-loader' 'wayland' 'libxkbcommon')
+makedepends=('git' 'mingw-w64-gcc' 'autoconf' 'bison' 'flex' 'perl' 'gettext'
+             'vulkan-headers')
+options=('!lto' 'staticlibs' '!debug')
+source=("wine::git+https://github.com/giang17/wine.git#commit=${_commit}"
+        0001-powrprof-Add-PowerReadACValueIndex-PowerReadDCValueI.patch
+        0002-setupapi-Implement-CM_Get_Parent-and-CM_Get_DevNode_.patch
+        0003-wineusb.sys-Add-a-virtual-USB-hub-and-WinUSB-request.patch
+        0004-winusb-Implement-WinUSB-on-top-of-wineusb.sys.patch
+        0005-win32u-Sign-extend-the-wParam-of-WM_PARENTNOTIFY-for.patch
+        0006-newdev-Add-DiInstallDevice-and-DiUninstallDevice-stubs.patch)
+sha256sums=('SKIP'
+            '9dfca9cda7fe6757c3c509e95b63c7eed1bdc24e769f227ddffbf04e98509d7a'
+            'f298fab889317b1aa4dadf1ced2099a9d40e8e11ab966a4ad8150c6bf79f4817'
+            '98b345c7a8b362436e90f42ce35c5b700bf45745d4368ed5acb3c87ba891e06c'
+            '32f60c525ecd4fe529e3070a5e334f38c98163bd06dcbc665e5c40d6127cab58'
+            'd424e71515591f27f243a2006b69f5c50aaadd50e2f61bb6828cd9808b53d4db'
+            '05312b9734ab4e7c1d4cbf7ee5d1a0e75c1f2436dfd3b7696cf8e3eaa20b347a')
+
+prepare() {
+  cd wine
+  git reset --hard
+  git clean -fd
+  for patch in "$srcdir"/*.patch; do
+    git apply "$patch"
+  done
+}
+
+pkgver() {
+  cd wine
+  printf '11.0.r%s.g%s' "$(git rev-list --count wine-11.0..HEAD)" "$(git rev-parse --short=10 HEAD)"
+}
+
+build() {
+  mkdir -p build
+  cd build
+  ../wine/configure \
+    --prefix=/opt/wine-audio \
+    --enable-archs=i386,x86_64
+  make -j"$(nproc)"
+}
+
+package() {
+  cd build
+  make DESTDIR="$pkgdir" install
+}

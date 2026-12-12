@@ -1,0 +1,63 @@
+Subject: [PATCH 6/6] newdev: Add DiInstallDevice and DiUninstallDevice stubs.
+
+Kemper Rig Manager's installer calls DiUninstallDevice in its CleanupUSB action and aborts on the
+unimplemented export.
+---
+diff --git a/dlls/newdev/main.c b/dlls/newdev/main.c
+index dcf7e391d4d..34c35910260 100644
+--- a/dlls/newdev/main.c
++++ b/dlls/newdev/main.c
+@@ -146,10 +146,34 @@ BOOL WINAPI UpdateDriverForPlugAndPlayDevicesW(HWND parent, const WCHAR *hardwar
+     free(device_ids);
+     return TRUE;
+ }
+ 
+ 
++/***********************************************************************
++ *           DiInstallDevice (NEWDEV.@)
++ */
++BOOL WINAPI DiInstallDevice(HWND parent, HDEVINFO set, SP_DEVINFO_DATA *device,
++        SP_DRVINFO_DATA_W *driver, DWORD flags, BOOL *reboot)
++{
++    FIXME("parent %p, set %p, device %p, driver %p, flags %#lx, reboot %p, stub!\n",
++            parent, set, device, driver, flags, reboot);
++    if (reboot) *reboot = FALSE;
++    return TRUE;
++}
++
++/***********************************************************************
++ *           DiUninstallDevice (NEWDEV.@)
++ */
++BOOL WINAPI DiUninstallDevice(HWND parent, HDEVINFO set, SP_DEVINFO_DATA *device,
++        DWORD flags, BOOL *reboot)
++{
++    FIXME("parent %p, set %p, device %p, flags %#lx, reboot %p, stub!\n",
++            parent, set, device, flags, reboot);
++    if (reboot) *reboot = FALSE;
++    return TRUE;
++}
++
+ /***********************************************************************
+  *           DiInstallDriverA (NEWDEV.@)
+  */
+ BOOL WINAPI DiInstallDriverA(HWND parent, const char *inf_path, DWORD flags, BOOL *reboot)
+ {
+diff --git a/dlls/newdev/newdev.spec b/dlls/newdev/newdev.spec
+index 6d45c7e13ea..0f6e686c5e6 100644
+--- a/dlls/newdev/newdev.spec
++++ b/dlls/newdev/newdev.spec
+@@ -1,12 +1,12 @@
+ @ stub DeviceInternetSettingUiW
+-@ stub DiInstallDevice
++@ stdcall DiInstallDevice(long ptr ptr ptr long ptr)
+ @ stdcall DiInstallDriverA(ptr str long ptr)
+ @ stdcall DiInstallDriverW(ptr wstr long ptr)
+ @ stub DiRollbackDriver
+ @ stub DiShowUpdateDevice
+-@ stub DiUninstallDevice
++@ stdcall DiUninstallDevice(long ptr ptr long ptr)
+ @ stdcall InstallNewDevice(long ptr ptr)
+ @ stdcall InstallSelectedDriver(long ptr wstr long ptr)
+ @ stub InstallWindowsUpdateDriver
+ @ stub SetInternetPolicies
+ @ stdcall UpdateDriverForPlugAndPlayDevicesA(long str str long ptr)
