@@ -25,6 +25,20 @@
   writes it correctly.
 - **Never update the Profiler's OS through Rig Manager under Wine**; use a
   USB stick on the amp, and back up to a stick before the first sync.
-- **The Profiler's own USB audio is 2 in, 2 out at 44.1 kHz only**, on its
-  own clock, so PipeWire resamples it into REAPER's 96 kHz graph. The
-  WirePlumber rule puts it in Pro Audio; it otherwise comes up `off`.
+- **The Profiler is recorded over S/PDIF, and its USB audio is off.** Its
+  S/PDIF output runs at 96 kHz (Output section, "Frequency") into the
+  Scarlett, which hands it to the computer as capture channels 7/8
+  (`capture_AUX6`/`AUX7`) and can monitor it through its own mixer with no
+  latency. USB audio and S/PDIF share one source ("Rec. Source") on this
+  model. The USB audio is 2 in, 2 out at 44.1 kHz only over full-speed USB
+  on its own clock; beside the Scarlett it resyncs constantly
+  (`hw:4 ... follower ... resync`) and crackles the whole graph at small
+  buffers, so the WirePlumber rule sets the card profile `off`, leaving
+  Rig Manager's USB untouched.
+- **The Profiler never becomes the default device on connect.**
+  `pipewire-pulse`'s `module-switch-on-connect` (`90-select.conf`) makes
+  every newly appearing device the default and saves that choice in
+  `~/.local/state/wireplumber/default-nodes`, which outranks
+  `priority.session`; even toggling the card's profile counts as a connect.
+  Its `blocklist=.*Kemper_Profiler.*` keeps the Profiler out of that, while
+  other devices still switch on connect.
