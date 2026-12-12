@@ -34,7 +34,7 @@
   device, so PipeWire adds one `api.alsa.period-size` as well. Both live in
   the Scarlett rules of `50-alsa-config.conf`. The rules pin the interface
   to 96 kHz, so REAPER's 128 samples are 1.3 ms per buffer.
-- **Windows plugins (Kemper PROFILER Native) run through yabridge.** The
+- **Windows plugins run through yabridge.** The
   released yabridge 5.1.1 loses mouse clicks on any Wine newer than 9.21
   ([yabridge#409 — mouse clicks on Wine 9.22+](https://github.com/robbert-vdh/yabridge/issues/409));
   `master` carries the fix but no release does yet, so on the current Wine

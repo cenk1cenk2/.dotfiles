@@ -1,6 +1,6 @@
 # REAPER guitar setup
 
-Low-latency guitar through Kemper PROFILER Native in REAPER, on PipeWire, with a Focusrite Scarlett 8i6 (3rd Gen). The reasons behind each setting are in `README.md` beside this file; this file is the procedure for a new machine.
+Low-latency guitar in REAPER, on PipeWire, with a Focusrite Scarlett 8i6 (3rd Gen). The reasons behind each setting are in `README.md` beside this file; this file is the procedure for a new machine.
 
 ## 1. Packages
 
@@ -81,7 +81,7 @@ Start it from the launcher. From a terminal it must be `GDK_BACKEND=x11 reaper`,
 
 ## 5. Kemper
 
-PROFILER Native and Rig Manager: `.docs/kemper/setup.md`.
+Rig Manager and the Profiler: `.docs/kemper/setup.md`.
 
 ## Checking
 

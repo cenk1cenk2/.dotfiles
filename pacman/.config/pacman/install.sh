@@ -15,6 +15,10 @@ case "$LOAD" in
   # steamtinkerlaunch compat add
   sudo setcap 'CAP_SYS_NICE=eip' "$(which gamescope)"
   ;;
+"audio.txt")
+  echo "Performing audio specific setup..."
+  sudo usermod -aG realtime "$USER"
+  ;;
 *)
   echo "Nothing to perform additionally."
   ;;

@@ -1,11 +1,13 @@
 alsa-scarlett-gui
 calf
-coppwr
 deepfilternet-ladspa
 easyeffects
+jack-example-tools
 lib32-pipewire-jack
 lsp-plugins-lv2
 pipewire-jack
+qpwgraph
+realtime-privileges
 reaper
 yabridge
 yabridgectl

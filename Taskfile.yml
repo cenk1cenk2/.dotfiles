@@ -84,6 +84,7 @@ tasks:
             pimsync
             pipewire
             qprompt
+            reaper
             rofi
             scripts
             spotify

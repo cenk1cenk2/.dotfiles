@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=REAPER
+Categories=Audio;Video;AudioVideo;AudioVideoEditing;Recorder;
+TryExec=reaper
+Exec=env GDK_BACKEND=x11 WINELOADER=/opt/wine-audio/bin/wine MANGOHUD=0 reaper %F
+Icon=cockos-reaper
+MimeType=application/x-reaper-project;application/x-reaper-project-backup;application/x-reaper-theme;application/x-reaper-pkg
+StartupWMClass=REAPER
