@@ -17,23 +17,22 @@
   Only that one file is stowed: the rest of `~/.config/REAPER` is
   app-managed and rewritten on exit. The desktop entry carries
   `TryExec=reaper`, so on machines without REAPER the package stows inert.
-- **REAPER's buffer comes from `jack.conf.d/reaper.conf`**, a `jack.rules`
-  entry matching `application.process.binary = "reaper"` that forces the
-  quantum to 128 and the rate to 96000 however REAPER is started, and does
-  nothing where REAPER is absent. The rate is forced too because
-  `allowed-rates` lets the graph follow a 44.1 kHz stream, and with the
-  Scarlett pinned at 96 kHz the graph then resamples both directions. In
-  `pw-top` the Scarlett input is the driver row, so its `QUANT` and `RATE`
-  are the graph's; the output and REAPER are the `+` rows under it. REAPER talks JACK, which is `pipewire-jack`, so no `pw-jack`
-  or JACK server is involved. The forced quantum applies to the whole
-  graph, so the EasyEffects mic chain runs at 128 too while REAPER is open.
-  `default.clock.min-quantum` is 32 so a request that small is honoured; the
-  1024 default still applies whenever nothing asks for less.
+- **REAPER requests its buffer through `jack.conf.d/reaper.conf`**, a
+  `jack.rules` entry matching `application.process.binary = "reaper"` that
+  asks for `node.latency` 128/96000 and `node.rate` 1/96000 (1.3 ms per
+  buffer). They are requests, not `node.force-*`: forcing pinned the graph
+  even with a 44.1 kHz device in it. Monitoring at the 1024 default costs
+  about 20-30 ms. REAPER talks JACK through `pipewire-jack`, so no
+  `pw-jack` or JACK server is involved, and the whole graph runs at the
+  requested quantum while REAPER is open. In `pw-top` the Scarlett input is
+  the driver row, so its `QUANT` and `RATE` are the graph's; the output and
+  REAPER are the `+` rows under it. `allowed-rates` leaves out 44100, so a
+  44.1 kHz device cannot pull the graph off the Scarlett's 96 kHz.
 - **The Scarlett's own node settings add latency on top of the quantum.**
   `api.alsa.headroom` is extra buffering, and USB audio is an ALSA batch
   device, so PipeWire adds one `api.alsa.period-size` as well. Both live in
   the Scarlett rules of `50-alsa-config.conf`. The rules pin the interface
-  to 96 kHz, so REAPER's 128 samples are 1.3 ms per buffer.
+  to 96 kHz.
 - **Windows plugins run through yabridge.** The
   released yabridge 5.1.1 loses mouse clicks on any Wine newer than 9.21
   ([yabridge#409 — mouse clicks on Wine 9.22+](https://github.com/robbert-vdh/yabridge/issues/409));
