@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+
+export WINEPREFIX="$HOME/.wine-audio" MANGOHUD=0
+wine=/opt/wine-audio/bin/wine
+apps="$WINEPREFIX/drive_c/Program Files/Kemper Amps"
+
+case "${1:-}" in
+rig-manager)
+  cd "$apps/Rig Manager"
+  exec "$wine" "Rig Manager.exe"
+  ;;
+register-usb)
+  # Rig Manager finds the amp by these interface GUIDs, which Kemper's Windows driver writes and nothing does under Wine.
+  base='HKLM\System\CurrentControlSet\Enum\USB\VID_133E&PID_0002&MI_00'
+  WINEDEBUG=-all "$wine" reg query "$base" 2>/dev/null | tr -d '\r' | grep -i "VID_133E&PID_0002&MI_00\\\\" | while IFS= read -r key; do
+    WINEDEBUG=-all "$wine" reg add "$key\\Device Parameters" /v DeviceInterfaceGUIDs /t REG_MULTI_SZ \
+      /d '{c70dc4ee-1e29-496d-8c61-2203a4261c61}\0{fbd8de61-48b4-4072-9a00-2bb4ac85aabf}' /f >/dev/null
+    echo "registered $key"
+  done
+  "${wine%/wine}/wineserver" -k
+  ;;
+*)
+  echo "usage: kemper rig-manager|register-usb" >&2
+  exit 2
+  ;;
+esac

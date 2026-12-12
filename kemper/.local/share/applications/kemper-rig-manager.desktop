@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Kemper Rig Manager
+Categories=Audio;AudioVideo;
+TryExec=/opt/wine-audio/bin/wine
+Exec=kemper rig-manager
+StartupWMClass=rig manager.exe

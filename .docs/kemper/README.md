@@ -1,16 +1,5 @@
-# Kemper (PROFILER Native, Rig Manager, the Profiler over USB)
+# Kemper (Rig Manager, the Profiler over USB)
 
-- **PROFILER Native draws only with the fork plus DXVK.** Its UI toolkit
-  (`Gobosh`, `Win32Direct2DWindowImpl`) draws through Direct2D 1.1 on a
-  flip-model DXGI swapchain. wined3d, in stock Wine and the fork alike,
-  logs `Unimplemented swap effect 0x3` (stock: black window; fork: crash
-  `c0000409`), and stock Wine's `d2d1` on DXVK fails on D3D10 interface
-  queries. The fork's `d2d1` on DXVK (`winetricks dxvk`, with
-  `WINE=/opt/wine-audio/bin/wine`) renders it.
-- **Kemper authorization returns through a URL scheme.** The browser hands
-  the code back as `com.kemper-amps.profiler.native://...`; the `kemper`
-  package's `kemper-profiler-native-auth.desktop` opens those in
-  `~/.wine-audio` with the fork, and `mimeapps.list` makes it the default.
 - **Wine's menu builder is off in `~/.wine-audio`**
   (`winemenubuilder.exe` disabled in `DllOverrides`). Its entries and its
   URL handler run the system `wine`, which upgrades the prefix past the

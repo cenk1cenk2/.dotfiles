@@ -2,9 +2,7 @@
 
 Needs the REAPER setup in `.docs/reaper/setup.md` first, `wine-audio` included.
 
-## PROFILER Native
-
-Download the Windows installer from the Kemper account. It is an MSI; its `-x86` name notwithstanding it is the x64 build.
+## Prefix
 
 Everything in `~/.wine-audio` runs through `/opt/wine-audio/bin/wine`, never the system `wine`.
 
@@ -12,16 +10,7 @@ Everything in `~/.wine-audio` runs through `/opt/wine-audio/bin/wine`, never the
 export WINEPREFIX=~/.wine-audio WINE=/opt/wine-audio/bin/wine MANGOHUD=0 WINEDLLOVERRIDES=winemenubuilder.exe=d
 $WINE wineboot -u
 $WINE reg add 'HKCU\Software\Wine\DllOverrides' /v winemenubuilder.exe /t REG_SZ /d '' /f
-winetricks -q dxvk
-$WINE msiexec /i 'Z:\home\<user>\Downloads\Profiler-Native-<version>-x86.msi' /qn
-yabridgectl add "$WINEPREFIX/drive_c/Program Files/Common Files/VST3"
-yabridgectl add "$WINEPREFIX/drive_c/Program Files/Common Files/CLAP"
-yabridgectl sync
 ```
-
-Authorize once with `kemper profiler-native`: **Start authorization** opens the browser, and its "open the app" link returns through `kemper-profiler-native-auth.desktop`. The licence lives in the prefix and is checked online every 30 days.
-
-In REAPER: Options → Preferences → Plug-ins → VST → **Re-scan**, then add **VST3: Profiler Native (Kemper Amps)** on the guitar track. The first load starts the Wine host and is slow.
 
 ## Rig Manager
 
