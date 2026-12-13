@@ -1,10 +1,23 @@
-# Kemper (Rig Manager, the Profiler over USB)
+# Kemper (PROFILER Native, Rig Manager, the Profiler over USB)
 
 - **Wine's menu builder is off in `~/.wine-audio`**
   (`winemenubuilder.exe` disabled in `DllOverrides`). Its entries and its
   URL handler run the system `wine`, which upgrades the prefix past the
   fork and fails every .NET app with "This application could not be
   started". Kemper apps start through the `kemper` command instead.
+- **PROFILER Native draws only with `wine-audio` plus DXVK.** Its UI
+  toolkit (`Gobosh`, `Win32Direct2DWindowImpl`) draws through Direct2D 1.1
+  on a flip-model DXGI swapchain. wined3d, in stock Wine and the fork
+  alike, logs `Unimplemented swap effect 0x3` (stock: black window; fork:
+  crash `c0000409`), and stock Wine's `d2d1` on DXVK fails on D3D10
+  interface queries. The fork's `d2d1` on DXVK (`winetricks dxvk`) renders
+  it. yabridge bridges its VST3 and CLAP from the prefix's `Common Files`.
+- **Its authorization returns through a URL scheme.** The browser hands the
+  code back as `com.kemper-amps.profiler.native://...`. The launcher entry
+  is also that scheme's handler (`mimeapps.list` makes it the default):
+  `kemper profiler-native <url>` hands the URL to the running app with the
+  fork's `wine start`. The licence lives in the prefix and is checked online
+  every 30 days.
 - **Rig Manager runs in the same prefix and reaches the amp over WinUSB.**
   It needs .NET 4.8 and VC++ 2022 (`winetricks remove_mono dotnet48
   vcrun2022`; winetricks leaves the prefix on Windows 7, so set Windows 10

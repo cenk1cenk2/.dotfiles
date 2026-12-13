@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Kemper Profiler Native
+Categories=Audio;AudioVideo;
+TryExec=/opt/wine-audio/bin/wine
+Exec=kemper profiler-native %u
+MimeType=x-scheme-handler/com.kemper-amps.profiler.native;
+StartupWMClass=profiler native.exe

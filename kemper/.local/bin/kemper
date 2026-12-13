@@ -10,6 +10,14 @@ rig-manager)
   cd "$apps/Rig Manager"
   exec "$wine" "Rig Manager.exe"
   ;;
+profiler-native)
+  # A URL is the authorization callback; wine start hands it to the running app.
+  if [ -n "${2:-}" ]; then
+    exec "$wine" start "$2"
+  fi
+  cd "$apps/Profiler Native"
+  exec "$wine" "Profiler Native.exe"
+  ;;
 register-usb)
   # Rig Manager finds the amp by these interface GUIDs, which Kemper's Windows driver writes and nothing does under Wine.
   base='HKLM\System\CurrentControlSet\Enum\USB\VID_133E&PID_0002&MI_00'
@@ -21,7 +29,7 @@ register-usb)
   "${wine%/wine}/wineserver" -k
   ;;
 *)
-  echo "usage: kemper rig-manager|register-usb" >&2
+  echo "usage: kemper rig-manager|profiler-native [url]|register-usb" >&2
   exit 2
   ;;
 esac

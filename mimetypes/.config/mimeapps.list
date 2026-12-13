@@ -22,6 +22,7 @@ text/html=brave-browser.desktop;
 video/*=mpv.desktop;
 x-scheme-handler/about=brave-browser.desktop;
 x-scheme-handler/claude-cli=claude-code-url-handler.desktop
+x-scheme-handler/com.kemper-amps.profiler.native=kemper-profiler-native.desktop;
 x-scheme-handler/file=yazi.desktop;
 x-scheme-handler/http=brave-browser.desktop;
 x-scheme-handler/https=brave-browser.desktop;
