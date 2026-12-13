@@ -260,8 +260,12 @@ these need re-checking.
 
 ### Verifying without waking the GPU
 
-- `tdp nvidia show` — passive; marks pinning holders vs harmless
-  (`nvidiactl`-only) ones. Unprivileged `fuser` cannot see other users'
+- `tdp nvidia show` — passive; reads the driver's RTD3 mode from
+  `/proc/driver/nvidia/gpus/<PCI-address>/power`, which leaves a sleeping GPU
+  asleep, and marks a `/dev/nvidia<N>` or `nvidia-uvm` holder as pinning only
+  in coarse-grained mode. In fine-grained mode no holder pins, so an awake GPU
+  points at something calling into the driver instead. `tdp gpu show` lists
+  awake and asleep time per card. Unprivileged `fuser` cannot see other users'
   processes, so root daemons (persistenced) are invisible in its holder list.
 - `cat /sys/class/drm/card1/device/power_state` / `power/runtime_status` —
   sysfs reads never wake it. `nvidia-smi`, `btop`, `lspci` all do.

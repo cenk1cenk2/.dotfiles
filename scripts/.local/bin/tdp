@@ -59,6 +59,7 @@ class GpuCard:
     driver: str | None
     power_control: str | None
     runtime_status: str | None
+    times: RuntimeTimes
     label: str | None
     model: str | None
     nodes: list[Path]
@@ -106,15 +107,15 @@ class GpuHolder:
     args: str
     nodes: list[Path]
 
-    # Only /dev/nvidia<N> and /dev/nvidia-uvm* opens ref dynamic power via
-    # nv_start_device(). /dev/nvidiactl short-circuits to nvidia_ctl_open()
-    # and DRM nodes take no ref at all (nv_drm_open assigns an id and
-    # returns) — holders of those cannot block RTD3.
-    PINNING_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r"^/dev/nvidia(\d+|-uvm)")
+    # Only /dev/nvidia<N> and /dev/nvidia-uvm* opens reach nv_start_device(),
+    # which keeps a power ref while the node is open in coarse-grained RTD3 and
+    # drops it before returning in fine-grained. /dev/nvidiactl short-circuits
+    # to nvidia_ctl_open() and DRM nodes take no ref at all.
+    DEVICE_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r"^/dev/nvidia(\d+|-uvm)")
 
     @property
-    def pins(self) -> bool:
-        return any(self.PINNING_PATTERN.match(str(node)) for node in self.nodes)
+    def opens_device(self) -> bool:
+        return any(self.DEVICE_PATTERN.match(str(node)) for node in self.nodes)
 
 
 @dataclass
@@ -307,24 +308,20 @@ class IdeapadConservationBattery:
 
 
 @dataclass
-class NvidiaSnapshot:
-    """Passive sysfs view of one NVIDIA PCI function, plus its node holders.
+class RuntimeTimes:
+    """A PCI device's runtime-PM totals since boot, from sysfs."""
 
-    Captured before any nvidia-smi call, which would power the GPU up and
-    make every reading report an awake device.
-    """
-
-    pci_id: str
-    control: str | None
-    runtime_status: str | None
-    power_state: str | None
     active_ms: int | None
     suspended_ms: int | None
-    holders: list[GpuHolder]
 
-    @property
-    def pinning_holders(self) -> list[GpuHolder]:
-        return [holder for holder in self.holders if holder.pins]
+    @classmethod
+    def read(cls, pci_path: Path) -> RuntimeTimes:
+        return cls(
+            active_ms=Tdp.read_optional_int(pci_path / "power/runtime_active_time"),
+            suspended_ms=Tdp.read_optional_int(
+                pci_path / "power/runtime_suspended_time"
+            ),
+        )
 
     @property
     def sleep_ratio(self) -> float | None:
@@ -349,6 +346,49 @@ class NvidiaSnapshot:
             return f"{m}m{s:02d}s"
 
         return f"{s}.{ms // 100}s"
+
+    def cells(self) -> list[str]:
+        """Awake, asleep and sleep-share cells for a table row."""
+        ratio = self.sleep_ratio
+        ratio_style = "green" if ratio and ratio >= 0.5 else "yellow"
+
+        return [
+            self.format_duration(self.active_ms),
+            self.format_duration(self.suspended_ms),
+            f"[{ratio_style}]{ratio:.1%}[/]" if ratio is not None else "?",
+        ]
+
+
+@dataclass
+class NvidiaSnapshot:
+    """Passive sysfs view of one NVIDIA PCI function, plus its node holders.
+
+    Captured before any nvidia-smi call, which would power the GPU up and
+    make every reading report an awake device.
+    """
+
+    pci_id: str
+    control: str | None
+    runtime_status: str | None
+    power_state: str | None
+    rtd3: str | None
+    times: RuntimeTimes
+    holders: list[GpuHolder]
+
+    @property
+    def coarse(self) -> bool:
+        return bool(self.rtd3 and "coarse" in self.rtd3)
+
+    @property
+    def fine(self) -> bool:
+        return bool(self.rtd3 and "fine" in self.rtd3)
+
+    @property
+    def pinning_holders(self) -> list[GpuHolder]:
+        if not self.coarse:
+            return []
+
+        return [holder for holder in self.holders if holder.opens_device]
 
 
 class Tdp:
@@ -380,6 +420,7 @@ class Tdp:
     # Some firmware reports Super Silent as 133 on read.
     FAN_READ_ALIASES: ClassVar[dict[str, str]] = {"133": "Super Silent"}
     NVIDIA_VENDOR_ID = "0x10de"
+    NVIDIA_PROC_GPUS_PATH = Path("/proc/driver/nvidia/gpus")
     NVIDIA_GPU_CLASSES: ClassVar[set[str]] = {"0x030000", "0x030200"}
     AMD_PRESETS_BY_HOST: ClassVar[dict[str, dict[str, list[str]]]] = {
         "emanet": {
@@ -701,7 +742,7 @@ class Tdp:
         # card* and renderD* are siblings under drm/, not nested. Globbing
         # renderD* inside the card directory finds nothing, which silently
         # hides the render node — worth listing even though bare DRM opens
-        # take no power ref (see GpuHolder.PINNING_PATTERN).
+        # take no power ref (see GpuHolder.DEVICE_PATTERN).
         drm_path = self.PCI_DEVICES_PATH / pci_id / "drm"
         for node in sorted(drm_path.glob("card*")) + sorted(drm_path.glob("renderD*")):
             nodes.append(Path("/dev/dri") / node.name)
@@ -769,13 +810,25 @@ class Tdp:
     def nvidia_holders(self, pci_id: str) -> list[GpuHolder]:
         return self.node_holders(self.nvidia_nodes(pci_id))
 
+    def nvidia_rtd3(self, pci_id: str) -> str | None:
+        """The driver's Runtime D3 status, read from procfs without waking the GPU."""
+        text = self.read_optional(self.NVIDIA_PROC_GPUS_PATH / pci_id / "power")
+        for line in (text or "").splitlines():
+            key, _, value = line.partition(":")
+            if key.strip() == "Runtime D3 status":
+                return value.strip()
+
+        return None
+
     def print_holders(
         self,
         holders: list[GpuHolder],
         title: str,
+        pinning: bool,
         labels: dict[Path, str] | None = None,
         detailed: bool = False,
     ) -> None:
+        """List node holders; `pinning` is whether a device open holds a power ref."""
         if not holders:
             self.console.print(f"[green]No {title.lower()}.[/]")
             return
@@ -798,11 +851,17 @@ class Tdp:
                     [str(holder.ppid) if holder.ppid is not None else "?", holder.state]
                 )
             row.append(holder.command)
-            row.append("[red]yes[/]" if holder.pins else "[dim]no[/]")
+            row.append(
+                "[red]yes[/]" if pinning and holder.opens_device else "[dim]no[/]"
+            )
             node_lines = []
             for node in holder.nodes:
                 label = (labels or {}).get(node, str(node))
-                style = "red" if GpuHolder.PINNING_PATTERN.match(str(node)) else "dim"
+                style = (
+                    "red"
+                    if pinning and GpuHolder.DEVICE_PATTERN.match(str(node))
+                    else "dim"
+                )
                 node_lines.append(f"[{style}]{label}[/]")
             row.append("\n".join(node_lines))
             if detailed:
@@ -893,12 +952,8 @@ class Tdp:
                 power_state=self.read_optional(
                     self.PCI_DEVICES_PATH / gpu_pci_id / "power_state"
                 ),
-                active_ms=self.read_optional_int(
-                    self.PCI_DEVICES_PATH / gpu_pci_id / "power/runtime_active_time"
-                ),
-                suspended_ms=self.read_optional_int(
-                    self.PCI_DEVICES_PATH / gpu_pci_id / "power/runtime_suspended_time"
-                ),
+                rtd3=self.nvidia_rtd3(gpu_pci_id),
+                times=RuntimeTimes.read(self.PCI_DEVICES_PATH / gpu_pci_id),
                 holders=self.nvidia_holders(gpu_pci_id),
             )
             for gpu_pci_id in pci_ids
@@ -912,6 +967,7 @@ class Tdp:
         if use_smi:
             table.add_column("Drain")
         table.add_column("Power")
+        table.add_column("RTD3")
         table.add_column("Runtime")
         table.add_column("D-State")
         table.add_column("Awake", justify="right")
@@ -923,18 +979,21 @@ class Tdp:
             if use_smi:
                 row.append(self.nvidia_drain_state(snapshot.pci_id))
             state_style = "green" if snapshot.power_state == "D3cold" else "yellow"
-            ratio = snapshot.sleep_ratio
-            ratio_style = "green" if ratio and ratio >= 0.5 else "yellow"
+            if snapshot.fine:
+                rtd3 = "[green]fine[/]"
+            elif snapshot.coarse:
+                rtd3 = "[green]coarse[/]"
+            else:
+                rtd3 = f"[red]{snapshot.rtd3 or '?'}[/]"
             row.extend(
                 [
                     snapshot.control or "?",
+                    rtd3,
                     snapshot.runtime_status or "?",
                     f"[{state_style}]{snapshot.power_state}[/]"
                     if snapshot.power_state
                     else "?",
-                    snapshot.format_duration(snapshot.active_ms),
-                    snapshot.format_duration(snapshot.suspended_ms),
-                    f"[{ratio_style}]{ratio:.1%}[/]" if ratio is not None else "?",
+                    *snapshot.times.cells(),
                     (
                         f"[{'red' if snapshot.pinning_holders else 'green'}]"
                         f"{len(snapshot.pinning_holders)}[/]/{len(snapshot.holders)}"
@@ -957,11 +1016,28 @@ class Tdp:
                 case _:
                     verdict = f"[bold]{runtime_status or 'unknown'}[/]"
             name = self.pci_device_name(gpu_pci_id)
-            pinning = len(snapshot.pinning_holders)
+            if snapshot.coarse:
+                detail = (
+                    f"{len(snapshot.pinning_holders)} of {len(holders)} holders pinning"
+                )
+            elif snapshot.fine:
+                detail = f"{len(holders)} holders, none can pin in fine-grained RTD3"
+            else:
+                detail = f"RTD3 {snapshot.rtd3 or 'status unknown'}"
             self.console.print(
                 f"[bold]{gpu_pci_id}[/]{f' {name}' if name else ''} is {verdict}"
-                f" ({power_state or '?'}, {pinning} of {len(holders)} holders pinning)"
+                f" ({power_state or '?'}, {detail})"
             )
+            if snapshot.fine and runtime_status == "active":
+                self.console.print(
+                    "[dim]Open handles hold no power ref in fine-grained RTD3, so an "
+                    "awake GPU means something keeps calling into the driver: NVML, "
+                    "nvidia-smi, the nvidia_0 backlight, or a client rendering on it.[/]"
+                )
+            elif not (snapshot.fine or snapshot.coarse):
+                self.console.print(
+                    "[red]The driver has runtime D3 off, so this GPU never sleeps.[/]"
+                )
 
         if use_smi:
             power_table = Table(title="NVIDIA power limits", box=None)
@@ -980,7 +1056,9 @@ class Tdp:
                 self.console.print(power_table)
 
         for snapshot in snapshots:
-            self.print_holders(snapshot.holders, "NVIDIA holders")
+            self.print_holders(
+                snapshot.holders, "NVIDIA holders", pinning=snapshot.coarse
+            )
 
     def drain_nvidia(self, pci_id: str | None = None) -> None:
         gpu_pci_id = self.nvidia_gpu_pci_id(pci_id)
@@ -1005,7 +1083,11 @@ class Tdp:
         holders = self.nvidia_holders(gpu_pci_id)
         if holders:
             self.set_nvidia_drain(gpu_pci_id, False)
-            self.print_holders(holders, "NVIDIA holders")
+            self.print_holders(
+                holders,
+                "NVIDIA holders",
+                pinning="coarse" in (self.nvidia_rtd3(gpu_pci_id) or ""),
+            )
             raise click.ClickException(
                 "Cannot remove NVIDIA while processes still hold it. "
                 "Close the listed processes, then retry."
@@ -1079,6 +1161,7 @@ class Tdp:
                     runtime_status=self.read_optional(
                         pci_path / "power/runtime_status"
                     ),
+                    times=RuntimeTimes.read(pci_path),
                     label=self.read_optional(pci_path / "label"),
                     model=self.pci_device_name(pci_path.name),
                     nodes=nodes,
@@ -1134,6 +1217,9 @@ class Tdp:
         table.add_column("IDs")
         table.add_column("Driver")
         table.add_column("Power")
+        table.add_column("Awake", justify="right")
+        table.add_column("Asleep", justify="right")
+        table.add_column("Sleep %", justify="right")
         table.add_column("Nodes")
 
         for card in cards:
@@ -1161,6 +1247,7 @@ class Tdp:
                 ids,
                 card.driver or "?",
                 power,
+                *card.times.cells(),
                 "\n".join(str(node) for node in card.nodes),
             )
 
@@ -1215,7 +1302,17 @@ class Tdp:
         holders = self.node_holders(nodes)
         labels = self.gpu_node_labels(cards, nodes)
         self.print_gpu_cards(cards)
-        self.print_holders(holders, "GPU holders", labels=labels, detailed=True)
+        self.print_holders(
+            holders,
+            "GPU holders",
+            pinning=any(
+                "coarse" in (self.nvidia_rtd3(card.pci_id) or "")
+                for card in cards
+                if card.is_nvidia
+            ),
+            labels=labels,
+            detailed=True,
+        )
 
         if self.resolve_smi(
             smi, any(card.is_nvidia and card.is_active for card in cards)
