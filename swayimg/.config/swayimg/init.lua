@@ -21,7 +21,8 @@ swayimg.text.font = "Segoe UI"
 swayimg.text.size = 16
 swayimg.text.color = 0xffefefef
 swayimg.text.shadow = 0xa0000000
-swayimg.text.timeout = 5
+local text_timeout = 5
+swayimg.text.timeout = text_timeout
 swayimg.text.status_timeout = 3
 
 --------------------------------------------------------------------------------
@@ -34,7 +35,7 @@ swayimg.viewer.loop = true
 swayimg.viewer.history = 1
 swayimg.viewer.preload = 1
 
-swayimg.viewer.text = {
+local viewer_text = {
   topleft = {
     "File:\t{name}",
     "Format:\t{format}",
@@ -51,6 +52,7 @@ swayimg.viewer.text = {
     "Frame: {frame.index}/{frame.total}",
   },
 }
+swayimg.viewer.text = viewer_text
 
 --------------------------------------------------------------------------------
 -- Slideshow configuration
@@ -68,11 +70,12 @@ swayimg.gallery.unselected_color = 0xff282c34
 swayimg.gallery.selected_color = 0xff4b5263
 swayimg.gallery.border_color = 0xffe5c07b
 
-swayimg.gallery.text = {
+local gallery_text = {
   bottomright = {
     "{name}",
   },
 }
+swayimg.gallery.text = gallery_text
 
 --------------------------------------------------------------------------------
 -- Helpers
@@ -111,6 +114,66 @@ local function skip_file()
   swayimg.imagelist.remove(image.path)
 end
 
+local viewer_help = {
+  "n / p\tnext / prev image",
+  "Shift-l / Shift-h\tnext / prev image",
+  "Shift-n\trandom image",
+  "d / Shift-d\tnext / prev directory",
+  "g / Shift-g\tfirst / last image",
+  "h j k l\tpan",
+  "Shift-k / Shift-j\tzoom in / out",
+  "= + / -\tzoom in / out",
+  "z / Shift-z\tfit / fill",
+  "w / Shift-w\tfit width / height",
+  "0\treal size",
+  "BackSpace\toptimal scale",
+  "[ / ]\trotate left / right",
+  "m / Shift-m\tflip vertical / horizontal",
+  "o / Shift-o\tnext / prev frame",
+  "s\ttoggle animation",
+  "Shift-s\tslideshow",
+  "f\tfullscreen",
+  "i / F1\ttoggle info",
+  "a\ttoggle antialiasing",
+  "r\treload",
+  "c\tremove from list",
+  "Shift-Delete\tdelete file from disk",
+  "Return\tgallery",
+  "q / Escape\tquit",
+  "scroll\tzoom (Ctrl pan, Shift image, Alt frame)",
+  "?\ttoggle this help",
+}
+
+local gallery_help = {
+  "h j k l\tmove selection",
+  "g / Shift-g\tfirst / last",
+  "Ctrl-u / Ctrl-d\tpage up / down",
+  "Return\tviewer",
+  "f\tfullscreen",
+  "i / F1\ttoggle info",
+  "a\ttoggle antialiasing",
+  "r\treload",
+  "c\tremove from list",
+  "Shift-Delete\tdelete file from disk",
+  "q / Escape\tquit",
+  "?\ttoggle this help",
+}
+
+local help_shown = false
+
+-- A zero timeout disarms the text layer's hide timer, so the help stays up until toggled off.
+local function toggle_help(mode, text, help)
+  help_shown = not help_shown
+  if help_shown then
+    swayimg.text.timeout = 0
+    mode.text = { topleft = help }
+    swayimg.text.visible = true
+  else
+    swayimg.text.timeout = text_timeout
+    mode.text = text
+  end
+end
+
 --------------------------------------------------------------------------------
 -- Signal handlers
 --------------------------------------------------------------------------------
@@ -126,6 +189,9 @@ end)
 --------------------------------------------------------------------------------
 swayimg.viewer.on_key("F1", function()
   toggle_info()
+end)
+swayimg.viewer.on_key({ "question", "Shift-question" }, function()
+  toggle_help(swayimg.viewer, viewer_text, viewer_help)
 end)
 swayimg.viewer.on_key({ "Home", "g" }, function()
   swayimg.viewer.open("first")
@@ -296,6 +362,9 @@ end)
 --------------------------------------------------------------------------------
 swayimg.gallery.on_key("F1", function()
   toggle_info()
+end)
+swayimg.gallery.on_key({ "question", "Shift-question" }, function()
+  toggle_help(swayimg.gallery, gallery_text, gallery_help)
 end)
 swayimg.gallery.on_key({ "Home", "g" }, function()
   swayimg.gallery.select("first")
