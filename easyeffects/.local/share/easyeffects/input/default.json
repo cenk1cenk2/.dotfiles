@@ -1,6 +1,8 @@
 {
   "input": {
-    "blocklist": [],
+    "blocklist": [
+      "Nota.App"
+    ],
     "stereo_tools#0": {
       "bypass": false,
       "input-gain": 0.0,

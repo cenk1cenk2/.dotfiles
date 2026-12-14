@@ -1,6 +1,8 @@
 {
   "output": {
-    "blocklist": [],
+    "blocklist": [
+      "Nota.App"
+    ],
     "equalizer#0": {
       "bypass": false,
       "input-gain": -3.0,

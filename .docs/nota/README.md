@@ -1,0 +1,63 @@
+# Nota
+
+- **Nota is on trial beside REAPER, installed by hand** (`nota-daw-bin`,
+  the upstream AppImage repacked), so it is in no `pacman/*.txt` list. Its
+  Linux audio is PulseAudio or ALSA through miniaudio with no JACK, so it
+  runs through `pipewire-pulse`; pick the PulseAudio backend, since ALSA
+  takes the Scarlett away from PipeWire.
+- **Its launcher must hand yabridge the `wine-audio` Wine.** Nota scans and
+  loads VST3s from `~/.vst3`, where yabridge's Windows plugins live. Started
+  without `WINELOADER=/opt/wine-audio/bin/wine`, yabridge runs
+  `~/.wine-audio` with the system Wine, which upgrades the prefix past the
+  fork (the first plugin scan did exactly that). The `nota` package's
+  `nota.desktop` overrides the packaged entry to set it, as REAPER's does;
+  a prefix already upgraded is repaired with
+  `WINEPREFIX=~/.wine-audio /opt/wine-audio/bin/wine wineboot -u`.
+- **Plugins:** VST3 and VST2 only, scanned from Settings → Plug-ins by a
+  separate `nota-scanworker`; the log is
+  `~/.config/nota/logs/plugin-scan.log`.
+- **Its latency is the buffer Nota asks for, not the graph's.** As a Pulse
+  client it requests its own buffers (about 56 ms out and over 100 ms in at
+  "Device default"); set the buffer in its status-bar menu (64-2048
+  frames). `pipewire-pulse.conf.d/nota.conf` lowers the server's minimums
+  for `Nota.App` to 128/96000 (in the same file), below pipewire-pulse's 128/48000 default,
+  so a small request is not clamped. Pulse buffering still adds more than
+  REAPER's JACK path.
+- **Nota hangs on exit after `pipewire-pulse` restarts under it.** Its
+  PulseAudio connection dies and miniaudio never reconnects; on quit
+  `nota_engine_destroy` → `MiniaudioOutputStream::stop` → `ma_device_uninit`
+  waits forever for the Pulse worker thread, which sits in
+  `pa_mainloop_poll` (stack traces, 2026-12-14). SIGTERM does nothing;
+  `pkill -9 -x Nota.App` and `wineserver -k` on `~/.wine-audio` clear it.
+  Close Nota before restarting `pipewire-pulse`. The yabridge plugin host
+  was idle and not part of it.
+- **Nota uses the Scarlett only through two stereo virtual devices.** Its
+  miniaudio Pulse backend opens the Scarlett's 10 in / 6 out with surround
+  positions (`FL FLC FC FR FRC RC AUX0-3`) and silently drops the channels
+  named AUX: on the real Scarlett, In 7-10 (front inputs 1/2, line 3/4) read
+  exact zeros in Nota's own meters while PipeWire delivers signal, and its
+  Main pair lands on outputs 1 and 3. A `stream.rules` `audio.position`
+  override does not rename a Pulse client's channels. Two-channel devices
+  with plain FL/FR avoid all of it: `pipewire-pulse.conf.d/nota.conf`
+  makes "Scarlett Main (Nota)" (into outputs 1/2) and "Scarlett In 1/2
+  (Nota)" (from front inputs 1/2) as loopbacks, so Nota's In 1/In 2 and
+  Main 1/2 are the Scarlett's. Select both in Nota's settings. Their
+  Scarlett side is `node.dont-move`, or EasyEffects pulls it into its
+  chains; a low `priority.session` and the `90-select.conf` blocklist keep
+  them from becoming defaults. Another Scarlett pair (S/PDIF for the
+  Kemper) needs one more such loopback.
+- **Test recordings must be pinned away from EasyEffects.** It moves every
+  recording stream onto its mic chain whatever `--target` says, and its gate
+  turns a live input into silence. Measure with
+  `pw-record --target <source> --channel-map AUX0,... -P stream.dont-remix=true -P node.dont-move=true`.
+- **Nota's MCP server (`127.0.0.1:3900`) reads its own meters**:
+  `get_track_meter`, `get_track_input`, `list_audio_inputs`. That is how the
+  dropped channels were found.
+- **The launcher sets `PULSE_LATENCY_MSEC=3`, which is what makes Nota
+  low-latency.** Its input stream never passes the buffer setting to
+  miniaudio (`MiniaudioInputStream` sets no `periodSizeInFrames`), so
+  recording opened at 2400 frames (25 ms) whatever its buffer menu said;
+  only playback followed it. libpulse reads `PULSE_LATENCY_MSEC` and
+  overrides both directions' buffer attributes, giving 288 frames (3 ms)
+  each way. `nota.conf`'s minimums let that through. Raise the value if
+  it crackles under plugin load.

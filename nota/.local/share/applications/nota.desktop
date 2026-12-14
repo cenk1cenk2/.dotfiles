@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Nota
+Comment=Modern digital audio workstation
+TryExec=nota
+Exec=env WINELOADER=/opt/wine-audio/bin/wine MANGOHUD=0 PULSE_LATENCY_MSEC=3 nota
+Icon=nota
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+StartupWMClass=Nota.App

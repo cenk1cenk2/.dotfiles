@@ -80,6 +80,7 @@ tasks:
             mimetypes
             mpv
             neomutt
+            nota
             obsbot
             pacman
             pimsync
