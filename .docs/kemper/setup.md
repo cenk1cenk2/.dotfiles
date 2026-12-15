@@ -27,6 +27,16 @@ yabridgectl sync
 
 Authorize once with `kemper profiler-native`: **Start authorization** opens the browser, and its "open the app" link returns through the same launcher entry.
 
+Point Native's rig library at `~/Documents/Kemper/Rigs`:
+
+```sh
+mkdir -p ~/Documents/Kemper/Rigs
+rmdir "$WINEPREFIX/drive_c/users/$USER/AppData/Local/Kemper Amps/Profiler Native/Rigs"
+ln -s ~/Documents/Kemper/Rigs "$WINEPREFIX/drive_c/users/$USER/AppData/Local/Kemper Amps/Profiler Native/Rigs"
+```
+
+Fill it from Rig Manager: select rigs or folders in Local Library, right-click → Export, into `Documents\Kemper\Rigs`.
+
 In REAPER: Options → Preferences → Plug-ins → VST → **Re-scan**, then add **VST3: Profiler Native (Kemper Amps)** on the guitar track. The first load starts the Wine host and is slow.
 
 ## Rig Manager

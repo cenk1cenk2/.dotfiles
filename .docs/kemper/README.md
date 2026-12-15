@@ -55,3 +55,14 @@
   `priority.session`; even toggling the card's profile counts as a connect.
   Its `blocklist=.*Kemper_Profiler.*` keeps the Profiler out of that, while
   other devices still switch on connect.
+- **Rig Manager and PROFILER Native keep separate libraries.** Rig
+  Manager's Local Library is one `repositoryR2.db` (SQLite) per folder;
+  Native reads a plain tree of `.krig` and `.kipr` files from its `Rigs`
+  folder and
+  has no sync with Rig Manager. Native's `Rigs` in the prefix is a symlink
+  to `~/Documents/Kemper/Rigs`, filled from Rig Manager's databases;
+  rigs live outside the prefix and back up with `~/Documents`. Rig
+  Manager's export does not convert old rigs: content from the `.kipr` era
+  stays as it is, and Native reads it only under a `.kipr` name (the same
+  content named `.krig` crashes Native on start). `~/Documents/Kemper/`
+  has the extraction script and its notes.
