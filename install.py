@@ -1,4 +1,5 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S sh -c 'd="$(dirname "$0")"; uv sync -q --project "$d" && exec "$d/.venv/bin/python" "$0" "$@"'
+# vim: ft=python
 """Install a package's tracked files as real files, where stow would link them.
 
 Stow owns every package under `~`, and its symlinks are the point there: an
@@ -28,14 +29,12 @@ is written and again after (`validate: sudoers`), and `etc/pam.d` is placed by
 an atomic rename rather than `install` (`write: atomic`), because a
 half-written PAM service file denies every login.
 
-Stdlib only, on a plain python3 shebang rather than the `uv run` trampoline the
-other scripts use: this runs against machines that are not provisioned yet, so
-it must not need a venv of its own.
+Runs on the root project the trampoline syncs. Provisioning installs `uv`
+(through mise) before it deploys the dotfiles, so it is there by now.
 """
 
 from __future__ import annotations
 
-import argparse
 import difflib
 import json
 import logging
@@ -44,11 +43,16 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from enum import StrEnum
 from grp import getgrgid
 from pathlib import Path
 from pwd import getpwuid
+from typing import Protocol
 
-from console import Formatter, Style
+import click
+from dotlib.cli import create_logger
+from rich.console import Console
+from rich.markup import escape
 
 REPO = Path(__file__).resolve().parent
 BACKUPS = Path(os.path.expanduser("~/.local/state/dotfiles/install"))
@@ -64,6 +68,20 @@ KEYS = frozenset(
 )
 RULE_KEYS = frozenset(("paths", "write", "validate"))
 
+
+class Write(StrEnum):
+    """What a rule's `write` may name; see the writer of the same name."""
+
+    INSTALL = "install"
+    ATOMIC = "atomic"
+
+
+class Validate(StrEnum):
+    """What a rule's `validate` may name; see the validator of the same name."""
+
+    SUDOERS = "sudoers"
+
+
 # Safety floors keyed on the DESTINATION path rather than on a package. "A file
 # landing in /etc/sudoers.d must be syntax-checked" is a property of sudo, and
 # "a file landing in /etc/pam.d must be placed atomically" a property of PAM;
@@ -71,16 +89,19 @@ RULE_KEYS = frozenset(("paths", "write", "validate"))
 # this script read config, both were hardcoded and so could not be forgotten.
 # Config may make a rule stricter; it can never drop a floor.
 FLOORS = (
-    ("/etc/sudoers.d/", None, "sudoers"),
-    ("/etc/pam.d/", "atomic", None),
+    ("/etc/sudoers.d/", None, Validate.SUDOERS),
+    ("/etc/pam.d/", Write.ATOMIC, None),
 )
 
 log = logging.getLogger("install")
+# soft_wrap: a diff or path longer than the terminal stays one line rather than
+# being broken mid-token, which matters most when the output is captured.
+console = Console(highlight=False, soft_wrap=True)
 
 
 def section(title: str) -> None:
-    log.info("")
-    log.info("%s", Style.bold(title))
+    console.print()
+    console.print(f"[bold]{title}[/]")
 
 
 def me() -> str:
@@ -93,8 +114,8 @@ class Rule:
     """A set of path prefixes inside a package and how their files are handled."""
 
     paths: tuple[str, ...]
-    write: str
-    validate: str | None
+    write: Write
+    validate: Validate | None
 
 
 @dataclass(frozen=True)
@@ -146,7 +167,7 @@ class Entry:
         None means the ordinary path -- `install`, no validation.
         """
         configured = self.package.rule(self.relative)
-        write = configured.write if configured else "install"
+        write = configured.write if configured else Write.INSTALL
         validate = configured.validate if configured else None
 
         dest = str(self.dest)
@@ -155,7 +176,7 @@ class Entry:
                 write = floor_write or write
                 validate = floor_validate or validate
 
-        if write == "install" and validate is None:
+        if write is Write.INSTALL and validate is None:
             return None
         return Rule((), write, validate)
 
@@ -247,19 +268,23 @@ def rule_of(name: str, raw: object) -> Rule:
     if not paths:
         raise SystemExit(f"{name}/{CONFIG}: a rule needs a non-empty 'paths'")
 
-    write = raw.get("write", "install")
-    if write not in WRITERS:
+    raw_write = raw.get("write", Write.INSTALL.value)
+    try:
+        write = Write(raw_write)
+    except ValueError:
         raise SystemExit(
-            f"{name}/{CONFIG}: unknown write strategy {write!r}, "
-            f"expected one of {', '.join(WRITERS)}"
-        )
+            f"{name}/{CONFIG}: unknown write strategy {raw_write!r}, "
+            f"expected one of {', '.join(Write)}"
+        ) from None
 
-    validate = raw.get("validate")
-    if validate is not None and validate not in VALIDATORS:
+    raw_validate = raw.get("validate")
+    try:
+        validate = None if raw_validate is None else Validate(raw_validate)
+    except ValueError:
         raise SystemExit(
-            f"{name}/{CONFIG}: unknown validate strategy {validate!r}, "
-            f"expected one of {', '.join(VALIDATORS)}"
-        )
+            f"{name}/{CONFIG}: unknown validate strategy {raw_validate!r}, "
+            f"expected one of {', '.join(Validate)}"
+        ) from None
     return Rule(paths, write, validate)
 
 
@@ -547,29 +572,28 @@ def inspect(entry: Entry) -> Change:
 def report(change: Change) -> None:
     """One changing file: where it lands, what happens to it, and the diff."""
     entry = change.entry
-    log.info("  %s %s", Style.yellow("~"), entry.dest)
-    log.info("      %s", Style.dim(f"from {entry.source}"))
+    console.print(f"  [yellow]~[/] {escape(str(entry.dest))}")
+    console.print(f"      [dim]from {escape(entry.source)}[/]")
     rule = entry.rule
     if rule is not None:
         detail = f"written {rule.write}"
         if rule.validate:
             detail += f", validated as {rule.validate}"
-        log.info("      %s", Style.dim(detail))
+        console.print(f"      [dim]{detail}[/]")
     if change.kind == "symlink":
-        log.debug("      was a symlink to %s", change.link)
+        console.print(f"      [dim]was a symlink to {escape(str(change.link))}[/]")
     for decision in change.decisions:
-        log.info("      %s", decision)
-    if change.content:
-        for line in change.content.splitlines():
-            if line.startswith(("+++", "---")):
-                line = Style.dim(line)
-            elif line.startswith("+"):
-                line = Style.green(line)
-            elif line.startswith("-"):
-                line = Style.red(line)
-            elif line.startswith("@@"):
-                line = Style.dim(line)
-            log.info("        %s", line)
+        console.print(f"      {escape(decision)}")
+    for line in change.content.splitlines():
+        if line.startswith(("+++", "---", "@@")):
+            style = "dim"
+        elif line.startswith("+"):
+            style = "green"
+        elif line.startswith("-"):
+            style = "red"
+        else:
+            style = "default"
+        console.print(f"        [{style}]{escape(line)}[/]")
 
 
 @dataclass
@@ -626,9 +650,9 @@ def report_directories(dirs: list[Directory]) -> None:
         section(f"Directories ({len(altered)} of {len(dirs)} change)")
     for entry in dirs:
         if entry.changes:
-            log.info("  %s %s", Style.yellow("~"), entry.path)
+            console.print(f"  [yellow]~[/] {escape(str(entry.path))}")
             for decision in entry.decisions:
-                log.info("      %s", decision)
+                console.print(f"      {escape(decision)}")
         else:
             log.debug(
                 "  %s (mode %s, owner %s left alone)",
@@ -638,35 +662,29 @@ def report_directories(dirs: list[Directory]) -> None:
             )
 
 
-class Writer:
-    """How a file is put at its destination: what a rule's `write` names."""
-
-    name = ""
+class Writer(Protocol):
+    """How a file is put at its destination: the adapter `Write` names."""
 
     def write(self, entry: Entry, place: list[str]) -> None:
         """Run `place` (an `install` argv minus its destination) for `entry`."""
-        raise NotImplementedError(f"{type(self).__name__} does not implement write")
+        ...
 
 
-class InstallWriter(Writer):
-    """The default: `install(1)`, which is unlink-then-create (verified by
-    strace), so a crash between the two leaves the path missing. For most files
-    that is a transient nuisance."""
-
-    name = "install"
+class InstallWriter:
+    """`Write.INSTALL`, the default: `install(1)`, which is unlink-then-create
+    (verified by strace), so a crash between the two leaves the path missing.
+    For most files that is a transient nuisance."""
 
     def write(self, entry: Entry, place: list[str]) -> None:
         run([*place, str(entry.dest)])
 
 
-class AtomicWriter(Writer):
-    """For a PAM service file a missing path is not a nuisance:
+class AtomicWriter:
+    """`Write.ATOMIC`. For a PAM service file a missing path is not a nuisance:
     /etc/pam.d/other is pam_deny + pam_warn on all four stanzas, so it denies
     every authentication attempt until someone repairs it by hand. This stages
     a temp file in the same directory and rename(2)s it over the target, which
     has no state where the path does not resolve."""
-
-    name = "atomic"
 
     def write(self, entry: Entry, place: list[str]) -> None:
         # Same directory, so the rename stays on one filesystem.
@@ -675,28 +693,25 @@ class AtomicWriter(Writer):
         run(entry.package.privileged(["mv", "-T", str(staged), str(entry.dest)]))
 
 
-class Validator:
-    """What a rule's `validate` names: a check on each candidate before
-    anything is written, and a gate over the result after."""
-
-    name = ""
+class Validator(Protocol):
+    """The adapter `Validate` names: a check on each candidate before anything
+    is written, and a gate over the result after."""
 
     def check(self, entry: Entry) -> str | None:
         """Problem with one candidate before it is written. None means fine."""
-        raise NotImplementedError(f"{type(self).__name__} does not implement check")
+        ...
 
     def gate(self, packages: list[Package]) -> bool:
         """Whether the installed result is valid, for every contributor."""
-        raise NotImplementedError(f"{type(self).__name__} does not implement gate")
+        ...
 
 
-class SudoersValidator(Validator):
-    """sudo refuses to read a snippet it considers malformed, so a candidate is
-    checked BEFORE it is written. `visudo -c -f` checks syntax only -- the owner
-    and mode checks run only when no path argument is given -- so a run that
-    touches these also re-runs a pathless `visudo -c` afterwards as its gate."""
-
-    name = "sudoers"
+class SudoersValidator:
+    """`Validate.SUDOERS`. sudo refuses to read a snippet it considers
+    malformed, so a candidate is checked BEFORE it is written. `visudo -c -f`
+    checks syntax only -- the owner and mode checks run only when no path
+    argument is given -- so a run that touches these also re-runs a pathless
+    `visudo -c` afterwards as its gate."""
 
     def check(self, entry: Entry) -> str | None:
         cmd = ["visudo", "-c", "-f", str(REPO / entry.source)]
@@ -705,7 +720,7 @@ class SudoersValidator(Validator):
             cmd, check=False, capture_output=True, text=True, timeout=SPAWN_TIMEOUT
         )
         if done.returncode == 0:
-            log.info("  sudoers syntax ok: %s", entry.source)
+            console.print(f"  sudoers syntax ok: {escape(entry.source)}")
             return None
         # visudo reports the offending line on stderr, the summary on stdout
         detail = (done.stderr.strip() or done.stdout.strip()).replace("\n", "; ")
@@ -724,12 +739,15 @@ class SudoersValidator(Validator):
             cmd, check=False, capture_output=True, text=True, timeout=SPAWN_TIMEOUT
         )
         for line in done.stdout.splitlines():
-            log.info("  %s", line)
+            console.print(f"  {escape(line)}")
         return done.returncode == 0
 
 
-WRITERS = {writer.name: writer for writer in (InstallWriter(), AtomicWriter())}
-VALIDATORS = {validator.name: validator for validator in (SudoersValidator(),)}
+def validator(kind: Validate) -> Validator:
+    """The validator a rule names; shared by the check and the gate."""
+    match kind:
+        case Validate.SUDOERS:
+            return SudoersValidator()
 
 
 def preflight(pending: list[Change]) -> list[str]:
@@ -745,7 +763,7 @@ def preflight(pending: list[Change]) -> list[str]:
         rule = entry.rule
         if rule is None or rule.validate is None:
             continue
-        if problem := VALIDATORS[rule.validate].check(entry):
+        if problem := validator(rule.validate).check(entry):
             problems.append(problem)
     return problems
 
@@ -782,12 +800,12 @@ def run_post(packages: list[Package], *, dry_run: bool) -> None:
         return
     section("Afterwards" + (" (would run)" if dry_run else ""))
     for cmd, asked in wanted.items():
-        log.info("  %s  %s", " ".join(cmd), Style.dim(f"({', '.join(asked)})"))
+        console.print(f"  {escape(' '.join(cmd))}  [dim]({', '.join(asked)})[/]")
         if not dry_run:
             run(list(cmd))
 
 
-def install_file(entry: Entry) -> str:
+def install_file(entry: Entry) -> Write:
     """Put one repo file at its destination with its declared mode and owner."""
     package = entry.package
     user, group = package.owner.split(":")
@@ -810,8 +828,14 @@ def install_file(entry: Entry) -> str:
     )
 
     rule = entry.rule
-    write = rule.write if rule else InstallWriter.name
-    WRITERS[write].write(entry, place)
+    write = rule.write if rule else Write.INSTALL
+    writer: Writer
+    match write:
+        case Write.INSTALL:
+            writer = InstallWriter()
+        case Write.ATOMIC:
+            writer = AtomicWriter()
+    writer.write(entry, place)
     return write
 
 
@@ -824,9 +848,9 @@ def run(cmd: list[str], *, dry_run: bool = False) -> None:
     )
 
 
-def install(args: argparse.Namespace) -> int:
+def install(packages_named: tuple[str, ...], *, dry_run: bool, dirty: bool) -> int:
     available = installable()
-    names = args.packages or available
+    names = list(packages_named) or available
     unknown = [name for name in names if name not in available]
     if unknown:
         log.error("no %s in: %s", CONFIG, ", ".join(unknown))
@@ -834,10 +858,7 @@ def install(args: argparse.Namespace) -> int:
         return 1
 
     packages = [load(name) for name in names]
-    log.info(
-        "%s",
-        Style.bold("install") + ("" if not args.dry_run else Style.dim(" (dry run)")),
-    )
+    console.print("[bold]install[/]" + ("[dim] (dry run)[/]" if dry_run else ""))
     targets: dict[str, list[str]] = {}
     for package in packages:
         where = f"{package.target} as {package.owner}" + (
@@ -845,19 +866,19 @@ def install(args: argparse.Namespace) -> int:
         )
         targets.setdefault(where, []).append(package.name)
     for where, names_there in targets.items():
-        log.info("  %s %s %s", ", ".join(names_there), Style.dim("->"), where)
-    if args.dirty:
-        log.info("  untracked files included, gitignored paths still not")
+        console.print(f"  {', '.join(names_there)} [dim]->[/] {escape(where)}")
+    if dirty:
+        console.print("  untracked files included, gitignored paths still not")
 
-    changes = [inspect(e) for p in packages for e in manifest(p, dirty=args.dirty)]
+    changes = [inspect(e) for p in packages for e in manifest(p, dirty=dirty)]
     pending = [c for c in changes if c.needed]
     settled = [c for c in changes if not c.needed]
 
     section("Files")
-    counts = Style.dim(f"{len(settled)} up to date")
+    counts = f"[dim]{len(settled)} up to date[/]"
     if pending:
-        counts += ", " + Style.yellow(f"{len(pending)} to change")
-    log.info("  %d files: %s", len(changes), counts)
+        counts += f", [yellow]{len(pending)} to change[/]"
+    console.print(f"  {len(changes)} files: {counts}")
     for change in settled:
         log.debug(
             "  %s (mode %s, owner %s)", change.entry.dest, change.mode, change.owner
@@ -866,9 +887,9 @@ def install(args: argparse.Namespace) -> int:
         report(change)
 
     if not pending:
-        run_post(packages, dry_run=args.dry_run)
-        log.info("")
-        log.info("%s", Style.green("Everything is up to date."))
+        run_post(packages, dry_run=dry_run)
+        console.print()
+        console.print("[green]Everything is up to date.[/]")
         return 0
 
     report_directories(directories(pending))
@@ -880,14 +901,14 @@ def install(args: argparse.Namespace) -> int:
     if problems:
         log.error("refusing to install anything; nothing was changed")
         return 1
-    log.info("  every candidate passed")
+    console.print("  every candidate passed")
 
-    if args.dry_run:
+    if dry_run:
         run_post(packages, dry_run=True)
-        log.info("")
-        log.info(
-            "%s Re-run without -n to apply.",
-            Style.yellow(f"Dry run: {len(pending)} file(s) would change."),
+        console.print()
+        console.print(
+            f"[yellow]Dry run: {len(pending)} file(s) would change.[/]"
+            " Re-run without -n to apply."
         )
         return 0
 
@@ -895,7 +916,7 @@ def install(args: argparse.Namespace) -> int:
     backup = BACKUPS / stamp.strftime("%Y%m%d-%H%M%S")
     # Named before the first write, so a mid-run failure still says where.
     section("Backup")
-    log.info("  %s", backup)
+    console.print(f"  {escape(str(backup))}")
 
     # Back everything up BEFORE installing anything, so a file that cannot be
     # read aborts the run with the system untouched. Interleaving the two would
@@ -930,10 +951,10 @@ def install(args: argparse.Namespace) -> int:
         )
         + "\n"
     )
-    log.info("  %d file(s) saved, manifest %s", len(saved_entries), notes.name)
+    console.print(f"  {len(saved_entries)} file(s) saved, manifest {notes.name}")
 
     section("Installing")
-    gated: dict[str, list[Package]] = {}
+    gated: dict[Validate, list[Package]] = {}
     for change in pending:
         entry = change.entry
         write = install_file(entry)
@@ -942,65 +963,52 @@ def install(args: argparse.Namespace) -> int:
             gated.setdefault(rule.validate, [])
             if entry.package not in gated[rule.validate]:
                 gated[rule.validate].append(entry.package)
-        log.info(
-            "  %s %s%s",
-            Style.green("+"),
-            entry.dest,
-            "" if write == "install" else Style.dim(f" ({write})"),
-        )
+        suffix = "" if write is Write.INSTALL else f" [dim]({write})[/]"
+        console.print(f"  [green]+[/] {escape(str(entry.dest))}{suffix}")
 
     for strategy, contributors in gated.items():
         section(f"Verifying {strategy} as installed")
-        log.info("  %s", Style.dim(", ".join(p.name for p in contributors)))
-        if not VALIDATORS[strategy].gate(contributors):
+        console.print(f"  [dim]{', '.join(p.name for p in contributors)}[/]")
+        if not validator(strategy).gate(contributors):
             log.error("%s is NOT valid; restore from %s now", strategy, backup)
             return 1
 
     run_post(packages, dry_run=False)
 
-    log.info("")
-    log.info("%s", Style.green(f"Installed {len(pending)} file(s)."))
-    log.info("  replaced files are in %s, what each was in %s", backup, notes.name)
-    log.info("  restore one with its manifest entry:")
-    log.info("    cp %s/<saved> <dest>", backup)
-    log.info("    chmod <previous.mode> <dest> && chown <previous.owner> <dest>")
-    log.info("    (both with sudo for a package that declares it)")
+    console.print()
+    console.print(f"[green]Installed {len(pending)} file(s).[/]")
+    console.print(f"  replaced files are in {backup}, what each was in {notes.name}")
+    console.print("  restore one with its manifest entry:")
+    console.print(f"    cp {backup}/<saved> <dest>", markup=False)
+    console.print(
+        "    chmod <previous.mode> <dest> && chown <previous.owner> <dest>",
+        markup=False,
+    )
+    console.print("    (both with sudo for a package that declares it)")
     return 0
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "packages",
-        nargs="*",
-        help=f"Packages to install. Default: every one with a {CONFIG}.",
+class Install:
+    """Owns the CLI: pick the packages, then plan, check and install them."""
+
+    @click.command(context_settings={"help_option_names": ["-h", "--help"]})
+    @click.argument("packages", nargs=-1, metavar="[PACKAGE]...")
+    @click.option(
+        "-n", "--dry-run", is_flag=True, help="Show the diffs and change nothing."
     )
-    parser.add_argument(
-        "-n",
-        "--dry-run",
-        action="store_true",
-        help="Show the diffs and change nothing.",
-    )
-    parser.add_argument(
+    @click.option(
         "--dirty",
-        action="store_true",
+        is_flag=True,
         help="Install untracked files too. Gitignored paths stay out.",
     )
-    parser.add_argument(
-        "-v",
-        "--verbose",
-        action="store_true",
-        help="Also list files already up to date, and every command run.",
+    @click.option(
+        "-v", "--verbose", is_flag=True, help="Also list what is already up to date."
     )
-    args = parser.parse_args()
-    handler = logging.StreamHandler(sys.stderr)
-    handler.setFormatter(Formatter("%(message)s"))
-    logging.basicConfig(
-        level=logging.DEBUG if args.verbose else logging.INFO, handlers=[handler]
-    )
-
-    return install(args)
+    def cli(packages: tuple[str, ...], dry_run: bool, dirty: bool, verbose: bool):
+        """Install packages' tracked files as real files, where stow would link."""
+        create_logger(verbose)
+        sys.exit(install(packages, dry_run=dry_run, dirty=dirty))
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    Install.cli()

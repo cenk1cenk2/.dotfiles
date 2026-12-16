@@ -87,6 +87,12 @@
   `../lib`, `../../wayland/lib`, `../../.config/wayland/lib`. A script run
   from the repo checkout fails loudly rather than silently wrong.
 
+- **The root `pyproject.toml` is the one repo-relative exception.** It
+  backs `install.py` and `cleanup.py`, which run from the checkout and are
+  never stowed, so its `dotlib` path is `wayland/.config/wayland/lib`.
+  They use the same uv trampoline, click and rich as every other script:
+  provisioning installs `uv` through mise before it runs `task deploy:run`.
+
 - `dotlib/__init__.py` is deliberately **empty** — import submodules
   directly (`from dotlib.cli import create_logger`). An eager `__init__`
   would drag `rich` into consumers that only want a stdlib-only module.

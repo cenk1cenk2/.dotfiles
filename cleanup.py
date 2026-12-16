@@ -19,20 +19,23 @@ and skipped.
     ./cleanup.py --list           name every migration
     ./cleanup.py -v               also list what is already done
 
-Stdlib only, on the root project the trampoline syncs (no dependencies), so
-the venv it creates is empty.
+Runs on the root project the trampoline syncs, which provisioning has `uv` for
+by the time the dotfiles are deployed.
 """
 
 from __future__ import annotations
 
-import argparse
+import logging
 import os
 import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from console import Style
+import click
+from dotlib.cli import create_logger
+from rich.console import Console
+from rich.markup import escape
 
 REPO = Path(__file__).resolve().parent
 HOME = Path.home()
@@ -43,8 +46,8 @@ USER_UNITS = HOME / ".config/systemd/user"
 FONTS = HOME / ".local/share/fonts"
 
 
-def say(text: str = "") -> None:
-    print(text, file=sys.stderr)
+console = Console(highlight=False, soft_wrap=True)
+log = logging.getLogger("cleanup")
 
 
 @dataclass(frozen=True)
@@ -71,18 +74,18 @@ class Context:
         self.apply = apply
         self.verbose = verbose
         self.fonts_removed = False
-        # Commands are printed with the migration that ran them, after its
-        # summary line, rather than as they happen.
-        self.commands: list[str] = []
 
     def run(
         self, *cmd: str, privileged: bool = False, check: bool = True
     ) -> subprocess.CompletedProcess[str]:
         argv = ["sudo", *cmd] if privileged else list(cmd)
-        self.commands.append(" ".join(argv))
-        return subprocess.run(
+        log.debug("spawn: %s", " ".join(argv))
+        done = subprocess.run(
             argv, check=check, capture_output=True, text=True, timeout=120
         )
+        if done.stderr.strip():
+            log.debug("%s stderr: %s", argv[0], done.stderr.strip())
+        return done
 
     def systemctl(self, *args: str) -> subprocess.CompletedProcess[str]:
         return self.run("systemctl", *args, check=False)
@@ -126,33 +129,29 @@ class Migration:
         self.notes.append(what)
 
     def report(self) -> int:
+        colour = "green" if self.ctx.apply else "yellow"
         verb = "done" if self.ctx.apply else "pending"
         parts = []
         if self.changes:
-            colour = Style.green if self.ctx.apply else Style.yellow
-            parts.append(colour(f"{len(self.changes)} {verb}"))
+            parts.append(f"[{colour}]{len(self.changes)} {verb}[/]")
         if self.kept_items:
             parts.append(f"{len(self.kept_items)} kept")
         if self.settled_items:
-            parts.append(Style.dim(f"{len(self.settled_items)} already done"))
+            parts.append(f"[dim]{len(self.settled_items)} already done[/]")
         quiet = "see below" if self.notes else "nothing to do"
-        summary = ", ".join(parts) or Style.dim(quiet)
+        summary = ", ".join(parts) or f"[dim]{quiet}[/]"
 
-        # Padded before styling: the escape codes would count toward the width.
-        say(f"{Style.bold(f'{self.title:<42}')} {summary}")
-        marker = Style.green("+") if self.ctx.apply else Style.yellow("~")
+        console.print(f"[bold]{self.title:<42}[/] {summary}")
+        marker = "+" if self.ctx.apply else "~"
         for item in self.changes:
-            say(f"    {marker} {item}")
+            console.print(f"    [{colour}]{marker}[/] {escape(item)}")
         for item in self.kept_items:
-            say(f"    {Style.dim('=')} kept: {item}")
+            console.print(f"    [dim]=[/] kept: {escape(item)}")
         for item in self.notes:
-            say(f"    {item}")
+            console.print(f"    {item}")
         if self.ctx.verbose:
             for item in self.settled_items:
-                say(Style.dim(f"      {item}"))
-            for command in self.ctx.commands:
-                say(Style.dim(f"      $ {command}"))
-        self.ctx.commands.clear()
+                console.print(f"      [dim]{escape(item)}[/]")
 
         return len(self.changes)
 
@@ -371,13 +370,13 @@ class GeoclueRename(Migration):
                 self.settled(f"enabled from /etc: {unit}")
 
     def into_repo(self, unit: str) -> bool:
-        links = Path("/etc/systemd/system").glob(f"*.wants/{unit}")
-        return any(
-            Path(os.readlink(link)).is_relative_to(repo)
-            for link in links
-            if link.is_symlink()
-            for repo in REPOS
-        )
+        for link in Path("/etc/systemd/system").glob(f"*.wants/{unit}"):
+            if not link.is_symlink():
+                continue
+            target = Path(os.path.normpath(link.parent / os.readlink(link)))
+            if any(target.is_relative_to(repo) for repo in REPOS):
+                return True
+        return False
 
 
 class RetiredUnits(Migration):
@@ -510,15 +509,13 @@ class PackageLists(Migration):
 
         if install:
             self.note(f"run: yay -S --needed {' '.join(install)}")
-            self.note(Style.dim(f"missing per list: {', '.join(missing_by_list)}"))
+            self.note(f"[dim]missing per list: {', '.join(missing_by_list)}[/]")
         if remove:
             self.note(f"run: yay -Rns {' '.join(remove)}")
         if not install and not remove:
             self.settled("packages match the lists")
         self.note(
-            Style.dim(
-                f"adopted: {', '.join(adopted)}; not adopted: {', '.join(skipped)}"
-            )
+            f"[dim]adopted: {', '.join(adopted)}; not adopted: {', '.join(skipped)}[/]"
         )
 
 
@@ -532,69 +529,61 @@ MIGRATIONS: tuple[type[Migration], ...] = (
 )
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "migrations",
-        nargs="*",
-        metavar="MIGRATION",
-        help="Run only these. Default: every migration, in order.",
-    )
-    parser.add_argument(
-        "-y",
-        "--yes",
-        action="store_true",
-        help="Apply the changes. Default: show them and change nothing.",
-    )
-    parser.add_argument(
-        "-v",
-        "--verbose",
-        action="store_true",
-        help="Also list what is already done, and the commands run.",
-    )
-    parser.add_argument("--list", action="store_true", help="Name every migration.")
-    args = parser.parse_args()
+class Cleanup:
+    """Owns the CLI: select the migrations, run them in order, summarise."""
 
-    by_name = {migration.name: migration for migration in MIGRATIONS}
-    if args.list:
-        for migration in MIGRATIONS:
-            say(f"{migration.name:<15} {migration.title}")
-        return 0
-    unknown = [name for name in args.migrations if name not in by_name]
-    if unknown:
-        say(Style.red(f"error: unknown migration: {', '.join(unknown)}"))
-        say(f"known: {', '.join(by_name)}")
-        return 2
-
-    ctx = Context(args.yes, args.verbose)
-    selected = [by_name[name] for name in args.migrations] or list(MIGRATIONS)
-    say(Style.bold("cleanup") + ("" if ctx.apply else Style.dim(" (dry run)")))
-    say()
-    changes = 0
-    for migration in selected:
-        step = migration(ctx)
-        step.migrate()
-        changes += step.report()
-
-    say()
-    if not ctx.apply:
-        if changes:
-            say(
-                Style.yellow(f"{changes} change(s) pending.")
-                + " Re-run with -y to apply."
+    @click.command(context_settings={"help_option_names": ["-h", "--help"]})
+    @click.argument("migrations", nargs=-1, metavar="[MIGRATION]...")
+    @click.option(
+        "-y", "--yes", is_flag=True, help="Apply the changes. Default: show them."
+    )
+    @click.option(
+        "-v", "--verbose", is_flag=True, help="Also list what is already done."
+    )
+    @click.option("--list", "listing", is_flag=True, help="Name every migration.")
+    def cli(migrations: tuple[str, ...], yes: bool, verbose: bool, listing: bool):
+        """Remove what past migrations left behind on this machine."""
+        create_logger(verbose)
+        by_name = {migration.name: migration for migration in MIGRATIONS}
+        if listing:
+            for migration in MIGRATIONS:
+                console.print(f"{migration.name:<15} {migration.title}")
+            return
+        unknown = [name for name in migrations if name not in by_name]
+        if unknown:
+            raise click.BadParameter(
+                f"{', '.join(unknown)} (known: {', '.join(by_name)})",
+                param_hint="MIGRATION",
             )
-        else:
-            say(Style.green("No cleanup pending."))
-        return 0
 
-    ctx.run("systemctl", "--user", "daemon-reload")
-    ctx.run("systemctl", "daemon-reload", privileged=True)
-    if ctx.fonts_removed:
-        ctx.run("fc-cache", "-f")
-    say(Style.green(f"{changes} change(s) applied.") + " Now run: task deploy:linux")
+        ctx = Context(yes, verbose)
+        selected = [by_name[name] for name in migrations] or list(MIGRATIONS)
+        console.print("[bold]cleanup[/]" + ("" if ctx.apply else "[dim] (dry run)[/]"))
+        console.print()
+        changes = 0
+        for migration in selected:
+            step = migration(ctx)
+            step.migrate()
+            changes += step.report()
 
-    return 0
+        console.print()
+        if not ctx.apply:
+            if changes:
+                console.print(
+                    f"[yellow]{changes} change(s) pending.[/] Re-run with -y to apply."
+                )
+            else:
+                console.print("[green]No cleanup pending.[/]")
+            return
+
+        ctx.run("systemctl", "--user", "daemon-reload")
+        ctx.run("systemctl", "daemon-reload", privileged=True)
+        if ctx.fonts_removed:
+            ctx.run("fc-cache", "-f")
+        console.print(
+            f"[green]{changes} change(s) applied.[/] Now run: task deploy:linux"
+        )
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(Cleanup.cli())

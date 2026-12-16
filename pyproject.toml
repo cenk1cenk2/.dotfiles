@@ -12,7 +12,18 @@ reportOptionalMemberAccess = false
 requires-python = ">= 3.14"
 name = "dotfiles"
 version = "1.0.0"
-# No dependencies: this project exists to anchor pyright over the repo, and
-# the only files it covers (install.py, neomutt/) are stdlib-only. Every
-# third-party import belongs to a scripts project that declares it itself.
-dependencies = []
+# The deploy scripts at the repo root, install.py and cleanup.py. Every other
+# script belongs to a scripts project that declares its own dependencies.
+dependencies = [
+  "dotlib",
+  "click>=8.1",
+  "rich>=13.7",
+]
+
+[tool.uv]
+python-preference = "only-system"
+
+[tool.uv.sources]
+# Repo-relative, unlike the scripts projects: this pyproject is never stowed,
+# so the path is read from the checkout itself.
+dotlib = { path = "wayland/.config/wayland/lib", editable = true }
