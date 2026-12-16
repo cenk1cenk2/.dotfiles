@@ -31,21 +31,31 @@
   `pkill -9 -x Nota.App` and `wineserver -k` on `~/.wine-audio` clear it.
   Close Nota before restarting `pipewire-pulse`. The yabridge plugin host
   was idle and not part of it.
-- **Nota uses the Scarlett only through two stereo virtual devices.** Its
-  miniaudio Pulse backend opens the Scarlett's 10 in / 6 out with surround
-  positions (`FL FLC FC FR FRC RC AUX0-3`) and silently drops the channels
-  named AUX: on the real Scarlett, In 7-10 (front inputs 1/2, line 3/4) read
-  exact zeros in Nota's own meters while PipeWire delivers signal, and its
-  Main pair lands on outputs 1 and 3. A `stream.rules` `audio.position`
-  override does not rename a Pulse client's channels. Two-channel devices
-  with plain FL/FR avoid all of it: `pipewire-pulse.conf.d/nota.conf`
-  makes "Scarlett Main (Nota)" (into outputs 1/2) and "Scarlett In 1/2
-  (Nota)" (from front inputs 1/2) as loopbacks, so Nota's In 1/In 2 and
-  Main 1/2 are the Scarlett's. Select both in Nota's settings. Their
-  Scarlett side is `node.dont-move`, or EasyEffects pulls it into its
-  chains; a low `priority.session` and the `90-select.conf` blocklist keep
-  them from becoming defaults. Another Scarlett pair (S/PDIF for the
-  Kemper) needs one more such loopback.
+- **Nota uses the Scarlett only through "Virtual Interface for Nota In/Out".**
+  Its miniaudio Pulse backend opens a multichannel device with
+  PulseAudio's AIFF positions (`FL FLC FC FR FRC RC`, then `AUX0`… past
+  six) and silently drops the AUX ones: on the real Scarlett, In 7-10
+  (front inputs 1/2, line 3/4) read exact zeros in Nota's own meters while
+  PipeWire delivered signal, and its Main pair landed on outputs 1 and 3. A
+  `stream.rules` `audio.position` override does not rename a Pulse client's
+  channels. `pipewire-pulse.conf.d/nota.conf` therefore builds Nota's own
+  devices from loopbacks:
+  - **Out** (`nota_main`): stereo FL/FR into Scarlett outputs 1/2.
+  - **In** (`nota_in`): six channels named exactly `FL FLC FC FR FRC RC`,
+    so they pair 1:1 with Nota's stream: In 1/2 = Scarlett front inputs
+    1/2, In 3/4 = S/PDIF (the Kemper), In 5/6 = desktop playback (the
+    EasyEffects sink, before its processing; Nota itself plays through
+    Out, so it is not in there). Three feed loopbacks play into a hidden
+    sink `virtual-interface.nota.mix` whose other side is the source; a loopback's
+    playback cannot target a source node directly (it falls back to the
+    default sink).
+  Every Scarlett-facing side is `node.dont-move`, or EasyEffects pulls it
+  into its chains; low `priority.session` and the `90-select.conf`
+  blocklist keep them from becoming defaults. `nota_in` and `nota_main`
+  are what Nota saves as its selected devices, so keep them. Everything
+  else is plumbing named `virtual-interface.<app>.*`, a convention for any
+  such interface: wiremix hides that prefix with one regex filter, and
+  switch-on-connect skips it.
 - **Test recordings must be pinned away from EasyEffects.** It moves every
   recording stream onto its mic chain whatever `--target` says, and its gate
   turns a live input into silence. Measure with

@@ -6,3 +6,9 @@ stream = [
   "{client:application.name}: {node:media.name}",
   "{node:node.name}: {node:media.name}",
 ]
+
+# Virtual interfaces (pipewire-pulse.conf.d/*.conf) name their plumbing nodes
+# virtual-interface.<app>.*: loopback streams and the sinks feeds mix into.
+# The devices an app selects keep their own names and stay visible.
+[[filters]]
+matches = [ { "node.name" = "~virtual-interface\\..*" } ]
