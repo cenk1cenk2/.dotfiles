@@ -32,6 +32,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from console import Style
+
 REPO = Path(__file__).resolve().parent
 HOME = Path.home()
 # Stow links into the main checkout, which is not REPO when this runs from a
@@ -39,36 +41,6 @@ HOME = Path.home()
 REPOS = (REPO, HOME / ".dotfiles")
 USER_UNITS = HOME / ".config/systemd/user"
 FONTS = HOME / ".local/share/fonts"
-
-
-class Style:
-    """ANSI styling, only when stderr is a terminal and NO_COLOR is unset."""
-
-    enabled = sys.stderr.isatty() and "NO_COLOR" not in os.environ
-
-    @classmethod
-    def wrap(cls, code: str, text: str) -> str:
-        return f"\033[{code}m{text}\033[0m" if cls.enabled else text
-
-    @classmethod
-    def bold(cls, text: str) -> str:
-        return cls.wrap("1", text)
-
-    @classmethod
-    def dim(cls, text: str) -> str:
-        return cls.wrap("2", text)
-
-    @classmethod
-    def green(cls, text: str) -> str:
-        return cls.wrap("32", text)
-
-    @classmethod
-    def yellow(cls, text: str) -> str:
-        return cls.wrap("33", text)
-
-    @classmethod
-    def red(cls, text: str) -> str:
-        return cls.wrap("31", text)
 
 
 def say(text: str = "") -> None:

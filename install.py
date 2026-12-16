@@ -48,6 +48,8 @@ from grp import getgrgid
 from pathlib import Path
 from pwd import getpwuid
 
+from console import Formatter, Style
+
 REPO = Path(__file__).resolve().parent
 BACKUPS = Path(os.path.expanduser("~/.local/state/dotfiles/install"))
 CONFIG = ".install.json"
@@ -62,23 +64,6 @@ KEYS = frozenset(
 )
 RULE_KEYS = frozenset(("paths", "write", "validate"))
 
-# What a rule's `write` may name. "install" is the default: `install(1)`, which
-# is unlink-then-create (verified by strace), so a crash between the two leaves
-# the path missing. For most files that is a transient nuisance. For a PAM
-# service file it is not: /etc/pam.d/other is pam_deny + pam_warn on all four
-# stanzas, so a missing service file denies every authentication attempt until
-# someone repairs it by hand. "atomic" stages a temp file in the same directory
-# and rename(2)s it over the target, which has no state where the path does not
-# resolve.
-WRITERS = ("install", "atomic")
-
-# What a rule's `validate` may name. "sudoers": sudo refuses to read a snippet
-# it considers malformed, so a candidate is checked BEFORE it is written.
-# `visudo -c -f` checks syntax only -- the owner and mode checks run only when
-# no path argument is given -- so a run that touches these also re-runs a
-# pathless `visudo -c` afterwards as its gate.
-VALIDATORS = ("sudoers",)
-
 # Safety floors keyed on the DESTINATION path rather than on a package. "A file
 # landing in /etc/sudoers.d must be syntax-checked" is a property of sudo, and
 # "a file landing in /etc/pam.d must be placed atomically" a property of PAM;
@@ -91,50 +76,6 @@ FLOORS = (
 )
 
 log = logging.getLogger("install")
-
-
-class Style:
-    """ANSI styling, only when stderr is a terminal and NO_COLOR is unset."""
-
-    enabled = sys.stderr.isatty() and "NO_COLOR" not in os.environ
-
-    @classmethod
-    def wrap(cls, code: str, text: str) -> str:
-        return f"\033[{code}m{text}\033[0m" if cls.enabled else text
-
-    @classmethod
-    def bold(cls, text: str) -> str:
-        return cls.wrap("1", text)
-
-    @classmethod
-    def dim(cls, text: str) -> str:
-        return cls.wrap("2", text)
-
-    @classmethod
-    def green(cls, text: str) -> str:
-        return cls.wrap("32", text)
-
-    @classmethod
-    def yellow(cls, text: str) -> str:
-        return cls.wrap("33", text)
-
-    @classmethod
-    def red(cls, text: str) -> str:
-        return cls.wrap("31", text)
-
-
-class Formatter(logging.Formatter):
-    """Plain messages; warnings and errors named and coloured, debug dimmed."""
-
-    def format(self, record: logging.LogRecord) -> str:
-        message = super().format(record)
-        if record.levelno >= logging.ERROR:
-            return Style.red(f"error: {message}")
-        if record.levelno >= logging.WARNING:
-            return Style.yellow(f"warning: {message}")
-        if record.levelno <= logging.DEBUG:
-            return Style.dim(message)
-        return message
 
 
 def section(title: str) -> None:
@@ -697,44 +638,98 @@ def report_directories(dirs: list[Directory]) -> None:
             )
 
 
-def check_sudoers(entry: Entry) -> str | None:
-    """Syntax-check one candidate sudoers snippet. None means it is fine."""
-    source = REPO / entry.source
-    cmd = ["visudo", "-c", "-f", str(source)]
-    log.debug("spawn: %s", " ".join(cmd))
-    done = subprocess.run(
-        cmd, check=False, capture_output=True, text=True, timeout=SPAWN_TIMEOUT
-    )
-    if done.returncode == 0:
-        log.info("  sudoers syntax ok: %s", entry.source)
-        return None
-    # visudo reports the offending line on stderr, the summary on stdout
-    detail = (done.stderr.strip() or done.stdout.strip()).replace("\n", "; ")
-    return f"{entry.source}: {detail}"
+class Writer:
+    """How a file is put at its destination: what a rule's `write` names."""
+
+    name = ""
+
+    def write(self, entry: Entry, place: list[str]) -> None:
+        """Run `place` (an `install` argv minus its destination) for `entry`."""
+        raise NotImplementedError(f"{type(self).__name__} does not implement write")
 
 
-def gate_sudoers(packages: list[Package]) -> bool:
-    """Re-check sudoers as installed. This is the owner and mode gate.
+class InstallWriter(Writer):
+    """The default: `install(1)`, which is unlink-then-create (verified by
+    strace), so a crash between the two leaves the path missing. For most files
+    that is a transient nuisance."""
 
-    Takes every package that contributed a gated file rather than one of them:
-    a pathless `visudo -c` reads the system sudoers, so it needs root whenever
-    any contributor writes as root. Picking a single package would let a
-    `sudo: false` one run the check unprivileged and report a false failure on
-    a perfectly good sudoers tree.
-    """
-    cmd = ["visudo", "-c"]
-    if any(package.sudo for package in packages):
-        cmd = ["sudo", *cmd]
-    log.debug("spawn: %s", " ".join(cmd))
-    done = subprocess.run(
-        cmd, check=False, capture_output=True, text=True, timeout=SPAWN_TIMEOUT
-    )
-    for line in done.stdout.splitlines():
-        log.info("  %s", line)
-    return done.returncode == 0
+    name = "install"
+
+    def write(self, entry: Entry, place: list[str]) -> None:
+        run([*place, str(entry.dest)])
 
 
-GATES = {"sudoers": gate_sudoers}
+class AtomicWriter(Writer):
+    """For a PAM service file a missing path is not a nuisance:
+    /etc/pam.d/other is pam_deny + pam_warn on all four stanzas, so it denies
+    every authentication attempt until someone repairs it by hand. This stages
+    a temp file in the same directory and rename(2)s it over the target, which
+    has no state where the path does not resolve."""
+
+    name = "atomic"
+
+    def write(self, entry: Entry, place: list[str]) -> None:
+        # Same directory, so the rename stays on one filesystem.
+        staged = entry.dest.with_name(f"{entry.dest.name}.installing")
+        run([*place, str(staged)])
+        run(entry.package.privileged(["mv", "-T", str(staged), str(entry.dest)]))
+
+
+class Validator:
+    """What a rule's `validate` names: a check on each candidate before
+    anything is written, and a gate over the result after."""
+
+    name = ""
+
+    def check(self, entry: Entry) -> str | None:
+        """Problem with one candidate before it is written. None means fine."""
+        raise NotImplementedError(f"{type(self).__name__} does not implement check")
+
+    def gate(self, packages: list[Package]) -> bool:
+        """Whether the installed result is valid, for every contributor."""
+        raise NotImplementedError(f"{type(self).__name__} does not implement gate")
+
+
+class SudoersValidator(Validator):
+    """sudo refuses to read a snippet it considers malformed, so a candidate is
+    checked BEFORE it is written. `visudo -c -f` checks syntax only -- the owner
+    and mode checks run only when no path argument is given -- so a run that
+    touches these also re-runs a pathless `visudo -c` afterwards as its gate."""
+
+    name = "sudoers"
+
+    def check(self, entry: Entry) -> str | None:
+        cmd = ["visudo", "-c", "-f", str(REPO / entry.source)]
+        log.debug("spawn: %s", " ".join(cmd))
+        done = subprocess.run(
+            cmd, check=False, capture_output=True, text=True, timeout=SPAWN_TIMEOUT
+        )
+        if done.returncode == 0:
+            log.info("  sudoers syntax ok: %s", entry.source)
+            return None
+        # visudo reports the offending line on stderr, the summary on stdout
+        detail = (done.stderr.strip() or done.stdout.strip()).replace("\n", "; ")
+        return f"{entry.source}: {detail}"
+
+    def gate(self, packages: list[Package]) -> bool:
+        # Every contributor rather than one: a pathless `visudo -c` reads the
+        # system sudoers, so it needs root whenever any contributor writes as
+        # root. Picking a single package would let a `sudo: false` one run the
+        # check unprivileged and report a false failure on a good sudoers tree.
+        cmd = ["visudo", "-c"]
+        if any(package.sudo for package in packages):
+            cmd = ["sudo", *cmd]
+        log.debug("spawn: %s", " ".join(cmd))
+        done = subprocess.run(
+            cmd, check=False, capture_output=True, text=True, timeout=SPAWN_TIMEOUT
+        )
+        for line in done.stdout.splitlines():
+            log.info("  %s", line)
+        return done.returncode == 0
+
+
+WRITERS = {writer.name: writer for writer in (InstallWriter(), AtomicWriter())}
+VALIDATORS = {validator.name: validator for validator in (SudoersValidator(),)}
 
 
 def preflight(pending: list[Change]) -> list[str]:
@@ -750,7 +745,7 @@ def preflight(pending: list[Change]) -> list[str]:
         rule = entry.rule
         if rule is None or rule.validate is None:
             continue
-        if rule.validate == "sudoers" and (problem := check_sudoers(entry)):
+        if problem := VALIDATORS[rule.validate].check(entry):
             problems.append(problem)
     return problems
 
@@ -815,15 +810,8 @@ def install_file(entry: Entry) -> str:
     )
 
     rule = entry.rule
-    write = rule.write if rule else "install"
-    if write == "install":
-        run([*place, str(entry.dest)])
-        return write
-
-    # Same directory, so the rename stays on one filesystem.
-    staged = entry.dest.with_name(f"{entry.dest.name}.installing")
-    run([*place, str(staged)])
-    run(package.privileged(["mv", "-T", str(staged), str(entry.dest)]))
+    write = rule.write if rule else InstallWriter.name
+    WRITERS[write].write(entry, place)
     return write
 
 
@@ -964,7 +952,7 @@ def install(args: argparse.Namespace) -> int:
     for strategy, contributors in gated.items():
         section(f"Verifying {strategy} as installed")
         log.info("  %s", Style.dim(", ".join(p.name for p in contributors)))
-        if not GATES[strategy](contributors):
+        if not VALIDATORS[strategy].gate(contributors):
             log.error("%s is NOT valid; restore from %s now", strategy, backup)
             return 1
 
