@@ -44,6 +44,28 @@ HOME = Path.home()
 REPOS = (REPO, HOME / ".dotfiles")
 USER_UNITS = HOME / ".config/systemd/user"
 FONTS = HOME / ".local/share/fonts"
+# Directories that hold many owners' files: an entry may sit inside one, never
+# be one.
+CONTAINERS = tuple(
+    Path(p).expanduser()
+    for p in (
+        "/boot",
+        "/etc",
+        "/etc/systemd",
+        "/etc/systemd/system",
+        "/usr",
+        "/usr/local",
+        "/usr/local/bin",
+        "/usr/local/share",
+        "/var",
+        "~/.config",
+        "~/.config/systemd/user",
+        "~/.local",
+        "~/.local/bin",
+        "~/.local/share",
+        FONTS,
+    )
+)
 
 
 console = Console(stderr=True, highlight=False, soft_wrap=True)
@@ -184,6 +206,8 @@ class Paths(Migration):
     def migrate(self) -> None:
         for entry in self.entries:
             path = entry.path
+            if refused := self.refuse(path):
+                raise SystemExit(f"{self.name}: refusing to remove {path}: {refused}")
             if not path.exists() and not path.is_symlink():
                 self.settled(f"gone: {path}")
             elif entry.safe and not self.residue(path):
@@ -195,6 +219,25 @@ class Paths(Migration):
                     privileged=self.privileged,
                 )
                 self.ctx.fonts_removed |= path.is_relative_to(FONTS)
+
+    @staticmethod
+    def refuse(path: Path) -> str | None:
+        """Why an entry must never be removed, or None. These drive `rm -rf`,
+        so a truncated path must not take a whole tree with it."""
+        if not path.is_absolute() or ".." in path.parts:
+            return "not an absolute, normalised path"
+        if any(c in str(path) for c in "*?["):
+            return "a glob, not a path"
+        if path.is_relative_to(Path("/etc/pam.d")) or path.is_relative_to(
+            Path("/etc/sudoers.d")
+        ):
+            return "authentication config is never removed here"
+        if any(path.is_relative_to(repo) for repo in REPOS):
+            return "inside the repo, which git owns"
+        protected = (Path("/"), HOME, *CONTAINERS)
+        if any(path == p or p.is_relative_to(path) for p in protected):
+            return "a protected directory or one of its ancestors"
+        return None
 
     def residue(self, path: Path) -> bool:
         if path.is_symlink():
