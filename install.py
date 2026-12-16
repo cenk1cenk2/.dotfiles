@@ -21,7 +21,7 @@ name are.
     ./install.py obs rootfs     only these
     ./install.py -n             diff everything, change nothing
     ./install.py --dirty        untracked files too, not just the index
-    ./install.py -v             also list what is up to date, and every command
+    ./install.py -v             include hidden diffs, unchanged files and every command
 
 Two path groups get extra care, both declared by `rootfs/.install.toml` rather
 than assumed here. `etc/sudoers.d` is validated with `visudo` before anything
@@ -171,6 +171,7 @@ class Package:
     target: Path
     owner: str
     sudo: bool
+    diff: bool
     dir_mode: str
     modes: dict[str, str]
     ignore: tuple[str, ...]
@@ -329,6 +330,7 @@ class PackageConfig(BaseModel):
 
     target: NonEmpty = "~"
     sudo: StrictBool = False
+    diff: StrictBool = True
     owner: Owner | None = None
     dir_mode: Mode = "0755"
     modes: dict[NonEmpty, Mode] = {}
@@ -345,6 +347,7 @@ class PackageConfig(BaseModel):
             # sudo refuses to read a sudoers snippet it does not own.
             owner=self.owner or ("root:root" if self.sudo else me()),
             sudo=self.sudo,
+            diff=self.diff,
             dir_mode=self.dir_mode,
             modes=dict(self.modes),
             ignore=tuple(self.ignore),
@@ -560,6 +563,8 @@ def difference(entry: Entry, live: bytes, wanted: bytes) -> str:
     """
     if live == wanted:
         return ""
+    if not entry.package.diff and not log.isEnabledFor(logging.DEBUG):
+        return "content differs (use -v to show diff)\n"
     try:
         before = live.decode().splitlines(keepends=True)
         after = wanted.decode().splitlines(keepends=True)
@@ -1093,7 +1098,7 @@ class Install:
         help="Install untracked files too. Gitignored paths stay out.",
     )
     @click.option(
-        "-v", "--verbose", is_flag=True, help="Also list what is already up to date."
+        "-v", "--verbose", is_flag=True, help="Show hidden diffs and unchanged files."
     )
     def cli(packages: tuple[str, ...], dry_run: bool, dirty: bool, verbose: bool):
         """Install packages' tracked files as real files, where stow would link."""
