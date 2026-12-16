@@ -18,6 +18,7 @@ import click
 from dotlib.agents import (
     DEFAULT_SERVER,
     NAMES,
+    accept_codex,
     ancestor,
     config_dir,
     edit_waiting,
@@ -150,8 +151,23 @@ class Notify:
         """Read a codex-shaped hook payload from stdin and raise the alarm."""
         create_logger(verbose)
 
-        payload = Notify.payload()
+        codex = ctx.info_name == "codex"
+        payload = Notify.payload(check_focus=not codex)
         if payload is None:
+            return
+        if codex and (
+            payload.get("hook_event_name") not in ("Stop", "PermissionRequest")
+            or not all(
+                isinstance(payload.get(key), str) and payload[key]
+                for key in ("session_id", "turn_id")
+            )
+            or any(
+                value is not None and not isinstance(value, str)
+                for value in map(
+                    payload.get, ("cwd", "tool_name", "last_assistant_message")
+                )
+            )
+        ):
             return
 
         vendor = Notify.CODEX_SHAPED[ctx.info_name]
@@ -184,7 +200,7 @@ class Notify:
         )
 
     # opencode and Amp have no hooks; their notify plugins speak codex's shape,
-    # so every name runs one command and differs only in the vendor label.
+    # but only Codex has a local turn projection.
     cli.add_command(cli.commands["codex"], "opencode")
     cli.add_command(cli.commands["codex"], "amp")
 
@@ -217,19 +233,18 @@ class Notify:
         )
 
     @classmethod
-    def payload(cls) -> dict | None:
+    def payload(cls, *, check_focus: bool = True) -> dict | None:
         """The hook payload, or None when the user is already watching.
 
-        The focus check comes before the read so a watched pane costs no
-        parsing, and an unreadable payload still alarms — the event happened
-        whether or not its JSON survived."""
-        if cls.focused():
+        Codex needs a watched Stop too, to retire an earlier approval."""
+        if check_focus and cls.focused():
             cls.log.debug("pane already in focus; staying quiet")
             return None
 
         try:
-            return json.load(sys.stdin)
-        except json.JSONDecodeError as e:
+            data = json.load(sys.stdin)
+            return data if isinstance(data, dict) else {}
+        except ValueError as e:
             cls.log.warning("bad hook payload: %s", e)
             return {}
 
@@ -261,17 +276,20 @@ class Notify:
         body = f"{message}\n\n{context}" if context else message
 
         url = payload.get("url")
-        if features.waiting:
-            cls.record(
-                vendor,
-                profile,
-                payload.get("session_id"),
-                directory,
-                message,
-                context,
-                urgency == Urgency.CRITICAL,
-                url,
-            )
+        watched = kind == "codex" and cls.focused()
+        if (features.waiting or kind == "codex") and not cls.record(
+            vendor,
+            profile,
+            payload,
+            directory,
+            message,
+            context,
+            urgency == Urgency.CRITICAL,
+            features.waiting and not watched,
+        ):
+            return
+        if watched:
+            return
 
         label = f" ({profile})" if profile else ""
         # Before the popup rather than after: the popup call blocks for its
@@ -307,18 +325,21 @@ class Notify:
         cls,
         vendor: str,
         profile: str | None,
-        session: str | None,
+        payload: dict,
         directory: str,
         message: str,
         context: str,
         urgent: bool,
-        url: str | None,
-    ) -> None:
-        """List this agent as waiting, replacing its previous entry by pane or,
-        outside tmux, by session."""
+        show: bool,
+    ) -> bool:
+        """Claim this alert and replace its waiting entry by pane or session."""
+        session = payload.get("session_id")
         pane = own_pane()
         found = ancestor(os.getppid())
         home = found and config_dir(found[0], NAMES[found[1]])
+        codex = vendor == "Codex"
+        if codex and os.environ.get("CODEX_HOME"):
+            home = Path(os.environ["CODEX_HOME"])
         entry = {
             "pane": pane,
             "session": session,
@@ -331,20 +352,41 @@ class Notify:
             "message": message,
             "context": context,
             "urgent": urgent,
-            "url": url,
+            "url": payload.get("url"),
             "at": time.time(),
         }
-        edit_waiting(
-            lambda waiting: [
-                *(
-                    w
-                    for w in waiting
-                    if not (pane and w.get("pane") == pane)
-                    and not (pane is None and session and w.get("session") == session)
-                ),
-                entry,
-            ]
-        )
+        if codex:
+            entry.update(turn_id=payload["turn_id"], event=payload["hook_event_name"])
+        accepted = False
+
+        def replaced(previous: dict) -> bool:
+            if not show:
+                return (
+                    entry.get("event") == "Stop"
+                    and previous.get("event") == "PermissionRequest"
+                    and all(
+                        previous.get(key) == entry[key]
+                        for key in ("vendor", "profile", "home", "session", "turn_id")
+                    )
+                )
+            if pane:
+                return previous.get("pane") == pane
+            if not session or previous.get("session") != session:
+                return False
+            return not codex or all(
+                previous.get(key) == entry[key] for key in ("vendor", "profile", "home")
+            )
+
+        def update(waiting: list[dict]) -> list[dict]:
+            nonlocal accepted
+            if codex and not accept_codex(entry):
+                return waiting
+            accepted = True
+            kept = [w for w in waiting if not replaced(w)]
+            return [*kept, entry] if show else kept
+
+        edit_waiting(update)
+        return accepted
 
     @classmethod
     def transcript(cls, transcript: str | None) -> str:

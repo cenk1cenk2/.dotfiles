@@ -6,6 +6,10 @@
 #   bell     ring the terminal bell, marking the tmux window and kitty tab
 #   popup    show the desktop notification
 
+# Both Codex profiles already ring the terminal bell from the TUI.
+[vendors.codex]
+bell = false
+
 # Amp's desktop app notifies on its own.
 [vendors.amp]
 chime = false

@@ -15,7 +15,7 @@
   unreadable subtree) is `held`, never read as deleted and never written through.
 - **Policies** (`POLICIES`, first match, default RETAIN): memories, conflict sidecars and codex
   sessions/memories propagate; Claude transcripts (with their `<sid>/` dir), plans and pastes
-  expire by age; `history.jsonl` is retained.
+  expire by age; `history.jsonl` and Codex Markdown plans are retained.
 - **Age bands** come from `cleanupPeriodDays` (below 7 disables banding) with one day of
   slack: past N−1 days a file is never transferred and a far-side absence is a no-op; past
   N+1 an archive-only file is purged. Every machine must share the stowed value, since the
@@ -64,13 +64,24 @@
   every other side's copy. Its staged
   `.<name>.paginated.tmp` files are excluded, and its `rollout-migrations/` journal is outside the
   includes.
-- **A pulled rollout gets reindexed so the resume picker shows it.** The picker lists threads from
-  `state_5.sqlite` only, and `codex resume <id>` finds a rollout without a row there anyway. When
-  a run pulls under `sessions/` or `archived_sessions/`, synco starts `codex app-server` with that
+- **Markdown plans sync under `plans/`.** The newer edit wins; other files in that directory
+  stay local. Removing a plan on one side does not delete the other copy.
+- **The resume picker needs a local index.** After a real sync, synco compares the profile's
+  local rollout inventory (paths, sizes and change times) with the last successful scan under
+  `$XDG_STATE_HOME/synco/codex/`. A first scan, pull, restore, peer write or local edit can
+  trigger a rebuild. No database or receipt crosses machines. Synco starts `codex app-server` with that
   profile's `CODEX_HOME` and pages `thread/list` with `useStateDbOnly: false` and every source
   kind, archived and not. That scan writes the missing rows. It needs no login. app-server drops
   a request still pending when stdin closes, so the client keeps stdin open and reads each
-  answer, under a 300 s deadline that kills the process group. A failure is only a warning.
+  answer, under a 300 s deadline that kills the process group. A failed scan warns without
+  rolling back transfers and retries on the next sync, even if nothing else changed.
+
+Run the Codex sync and hook regressions from the repo root with the deployed Wayland
+environment. The local library takes precedence over the stowed copy:
+
+```sh
+PYTHONPATH=wayland/.config/wayland/lib/src ~/.config/wayland/scripts/.venv/bin/python -B -m unittest discover -s tests
+```
 
 ## opencode sessions
 

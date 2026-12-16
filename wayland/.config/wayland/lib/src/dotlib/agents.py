@@ -10,9 +10,11 @@ import fcntl
 import json
 import logging
 import os
+import sqlite3
 import subprocess
 import time
 from collections.abc import Callable
+from contextlib import closing
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -61,16 +63,71 @@ def edit_waiting(change: Callable[[list[dict]], list[dict]]) -> list[dict]:
     return changed
 
 
+def codex_obsolete(entry: dict) -> bool:
+    """Only retire a hook when Codex has indexed that exact turn."""
+    if not (entry.get("home") and entry.get("session") and entry.get("turn_id")):
+        return False
+    path = Path(entry["home"]) / "thread_history_1.sqlite"
+    try:
+        with closing(
+            sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=0.05)
+        ) as db:
+            row = db.execute(
+                """
+                SELECT status, EXISTS (
+                    SELECT 1 FROM thread_turns AS newer
+                    WHERE newer.thread_id = current.thread_id
+                      AND newer.rollout_ordinal > current.rollout_ordinal
+                )
+                FROM thread_turns AS current WHERE thread_id = ? AND turn_id = ?
+                """,
+                (entry["session"], entry["turn_id"]),
+            ).fetchone()
+    except sqlite3.Error, ValueError:
+        return False
+    if row is None:
+        return False
+    status, newer = row
+    # Stop can arrive before the projection leaves inProgress.
+    return bool(newer) or (
+        entry.get("event") == "PermissionRequest"
+        and status in ("completed", "interrupted", "failed")
+    )
+
+
+def accept_codex(entry: dict) -> bool:
+    """Claim a hook under the waiting lock, even if its popup was dismissed."""
+    if codex_obsolete(entry):
+        return False
+    path = WAITING.with_name("codex-stops.json")
+    key = [entry[k] for k in ("home", "profile", "session", "turn_id")]
+    try:
+        recent = json.loads(path.read_text())
+    except OSError, ValueError:
+        recent = []
+    if not isinstance(recent, list):
+        recent = []
+    if key in recent:
+        return False
+    if entry["event"] == "Stop":
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps([*recent[-127:], key]))
+        tmp.replace(path)
+    return True
+
+
 def stale(entry: dict, panes: dict[str, dict] | None) -> bool:
     """Whether a waiting entry no longer waits: its agent exited or got back
     to work, or its pane is gone or on screen.
 
     With no pane listing to check against, only the agent itself is checked,
     and a paneless entry from a hook that found no agent ages out."""
-    if (pid := entry.get("pid")) is not None:
-        if not alive(pid, entry["name"]):
-            return True
-        session = entry.get("home") and claude_session(Path(entry["home"]), pid)
+    if (pid := entry.get("pid")) is not None and not alive(pid, entry["name"]):
+        return True
+    if entry.get("vendor") == "Codex" and codex_obsolete(entry):
+        return True
+    if pid is not None and entry.get("name") == "claude" and entry.get("home"):
+        session = claude_session(Path(entry["home"]), pid)
         if (
             session
             and session.get("status") == "busy"

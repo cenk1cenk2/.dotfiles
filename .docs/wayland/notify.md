@@ -11,17 +11,24 @@ sits in the wayland scripts project rather than any vendor's package
 because most of it is the tmux/kitty/hyprland focus chain, which no vendor
 owns.
 
-- **All three payloads are the same shape** — `cwd` and `session_id`, plus
+- **The payloads share** `cwd` and `session_id`, plus
   `transcript_path` from Claude and codex — and differ only in what names the
   event: Claude sends a ready-made `message`; codex and opencode send
   `hook_event_name`, with `tool_name` on `PermissionRequest` and the answer
   inline as `last_assistant_message` on `Stop`. opencode adds a `Question`
   event of its own. Nothing parses a codex or opencode transcript.
 
-- **opencode sends codex's shape, so `notify.py codex` and `notify.py
-  opencode` are one command** registered under both names; the name it was
-  invoked as picks only the vendor label. `notify.py amp` is the same command
-  a third time.
+- **Codex alerts belong to a turn, not a process.** Only `Stop` and
+  `PermissionRequest` with both `session_id` and `turn_id` count. The waiting
+  lock also guards a short list of recent stops in `$XDG_RUNTIME_DIR/codex-stops.json`.
+  A watched or dismissed stop still suppresses duplicates and late approvals
+  for that turn. Separate approvals before the stop can each alert.
+- **The picker and deck retire old Codex alerts** when the same thread has
+  a newer turn in `$CODEX_HOME/thread_history_1.sqlite`. A terminal turn also
+  clears its approval. A stop may precede the database update, so an
+  in-progress row alone never cancels it. If the read-only lookup fails or
+  the turn is missing, trust the hook and normal pane and process checks.
+  OpenCode and Amp share the command but not this turn tracking.
 
 - **Amp's plugin runs beside whichever Amp process runs the thread**: the TUI,
   or the `amp-runner@` systemd runner that serves threads the desktop app
@@ -63,7 +70,8 @@ owns.
 
 - **`agents.toml` switches the hook's features per agent type**:
   `waiting`, `chime`, `bell` and `popup` in a `[vendors.<subcommand>]`
-  table, read by pydantic-settings and all on by default. Amp keeps
+  table, read by pydantic-settings and all on by default. Codex leaves
+  the bell to its TUI; the hook still chimes and shows the popup. Amp keeps
   `waiting` and `bell` and drops `chime` and `popup`, since its desktop
   app notifies on its own. A file that fails validation logs a warning and
   falls back to everything on.
