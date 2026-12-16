@@ -807,12 +807,27 @@ def install_file(entry: Entry) -> Write:
 
 
 def run(cmd: list[str], *, dry_run: bool = False) -> None:
+    """Run one command, its output shown only with -v or when it fails. Captured
+    output does not hide sudo's password prompt, which reads /dev/tty."""
     log.debug("spawn: %s", " ".join(cmd))
     if dry_run:
         return
-    subprocess.run(
-        cmd, check=True, stdout=sys.stderr, stderr=sys.stderr, timeout=SPAWN_TIMEOUT
+    done = subprocess.run(
+        cmd,
+        check=False,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=SPAWN_TIMEOUT,
     )
+    output = done.stdout.strip()
+    if done.returncode != 0:
+        log.error("failed (exit %d): %s", done.returncode, " ".join(cmd))
+        for line in output.splitlines():
+            log.error("  %s", line)
+        done.check_returncode()
+    for line in output.splitlines():
+        log.debug("  %s", line)
 
 
 def install(packages_named: tuple[str, ...], *, dry_run: bool, dirty: bool) -> int:
