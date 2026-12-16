@@ -7,10 +7,10 @@
 # Each group needs a `reason`, and takes an optional `date` (unquoted TOML
 # date) the cleanup was recorded on; `migrate.py -v` shows it beside every
 # path, so a group every machine has settled for long enough can be dropped.
-# `stale = true` (the default) removes a path only while it is stow residue: a dangling link, a link into this repo, or a
-# directory holding nothing else, so a real file an app wrote under the same
-# name is kept. Set `stale = false` only for a path nothing but this repo can
-# ever own.
+# `stale = true` (the default) removes a path only while it is stow residue: a
+# dangling link, a link into this repo, or a directory holding nothing else, so
+# a real file an app wrote under the same name is kept. Set `stale = false`
+# only for a path nothing but this repo can ever own.
 
 [[links]]
 reason = "sway and its helpers, retired in the 2026-08 migration"

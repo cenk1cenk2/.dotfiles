@@ -1,13 +1,12 @@
-#!/usr/bin/env -S sh -c 'd="$(dirname "$0")"; uv sync -q --project "$d" && exec "$d/.venv/bin/python" "$0" "$@"'
+#!/usr/bin/env -S sh -c 'd="$(dirname "$0")"; uv sync -q --locked --project "$d" && exec "$d/.venv/bin/python" "$0" "$@"'
 # vim: ft=python
 """Remove what past migrations left behind on this machine.
 
 The 2026-08 migration retired the macOS target and the sway stack, and moved
 rootfs/ off stow onto install.py. Neither stow nor install.py deletes
 anything, so every machine that deployed the old layout still carries the
-leftovers listed below. Run it on each machine after pulling; it has grown
-past a single migration, so re-run it when this file changes rather than
-deleting it after one pass.
+leftovers listed in migrate.toml. Run it on each machine after pulling, and
+again when this file or migrate.toml changes.
 
 Each piece of work is a `Migration` subclass listed in `MIGRATIONS`, run in
 that order. Every one is idempotent: what is already done is reported as such
@@ -63,26 +62,54 @@ HOME = Path.home()
 REPOS = (REPO, HOME / ".dotfiles")
 USER_UNITS = HOME / ".config/systemd/user"
 FONTS = HOME / ".local/share/fonts"
+# The only trees an entry may sit in: what stow deploys and what install.py
+# copies. Anything else on the system is not this repo's to remove.
+ROOTS = (HOME, Path("/etc"), Path("/usr/local"))
 # Directories that hold many owners' files: an entry may sit inside one, never
-# be one.
+# be one or an ancestor of one.
 CONTAINERS = tuple(
     Path(p).expanduser()
     for p in (
-        "/boot",
         "/etc",
         "/etc/systemd",
         "/etc/systemd/system",
-        "/usr",
+        "/etc/systemd/user",
+        "/etc/systemd/network",
+        "/etc/NetworkManager",
+        "/etc/udev",
+        "/etc/udev/rules.d",
         "/usr/local",
         "/usr/local/bin",
+        "/usr/local/lib",
         "/usr/local/share",
-        "/var",
         "~/.config",
         "~/.config/systemd/user",
         "~/.local",
         "~/.local/bin",
         "~/.local/share",
+        "~/.local/state",
         FONTS,
+    )
+)
+# Never removed, nor anything under them: losing one costs logins, sudo or
+# boot.
+CRITICAL = tuple(
+    Path(p).expanduser()
+    for p in (
+        "/etc/pam.d",
+        "/etc/sudoers",
+        "/etc/sudoers.d",
+        "/etc/security",
+        "/etc/passwd",
+        "/etc/shadow",
+        "/etc/group",
+        "/etc/gshadow",
+        "/etc/fstab",
+        "/etc/crypttab",
+        "/etc/mkinitcpio.conf",
+        "/etc/mkinitcpio.d",
+        "~/.ssh",
+        "~/.gnupg",
     )
 )
 
@@ -110,20 +137,38 @@ class Entry:
 def refusal(path: Path) -> str | None:
     """Why a path must never be removed, or None. Entries drive `rm -rf`, so a
     truncated path must not take a whole tree with it."""
+    # pathlib keeps a leading `//` (POSIX leaves its meaning open), so `//etc`
+    # would otherwise compare unequal to `/etc` and slip past every check.
+    if str(path).startswith("//"):
+        return "starts with //"
     if not path.is_absolute() or ".." in path.parts:
         return "not an absolute, normalised path"
     if any(c in str(path) for c in "*?["):
         return "a glob, not a path"
-    if path.is_relative_to(Path("/etc/pam.d")) or path.is_relative_to(
-        Path("/etc/sudoers.d")
-    ):
-        return "authentication config is never removed here"
-    if any(path.is_relative_to(repo) for repo in REPOS):
-        return "inside the repo, which git owns"
-    protected = (Path("/"), HOME, *CONTAINERS)
-    if any(path == p or p.is_relative_to(path) for p in protected):
-        return "a protected directory or one of its ancestors"
+    if path.name.endswith((".wants", ".requires")):
+        return "a whole enablement directory"
+    # The leaf stays as written, since a stow link resolves into the repo by
+    # design; a symlinked parent is followed, so a path cannot reach somewhere
+    # else through one.
+    for candidate in (path, path.parent.resolve() / path.name):
+        if not any(candidate.is_relative_to(root) for root in ROOTS):
+            return f"outside {', '.join(map(str, ROOTS))}"
+        if any(candidate.is_relative_to(c) for c in CRITICAL):
+            return "authentication or boot config is never removed here"
+        if any(candidate.is_relative_to(repo) for repo in REPOS):
+            return "inside the repo, which git owns"
+        protected = (Path("/"), HOME, *CONTAINERS)
+        if any(candidate == p or p.is_relative_to(candidate) for p in protected):
+            return "a protected directory or one of its ancestors"
     return None
+
+
+def expand(raw: str) -> Path:
+    """`~` expanded, or a ValueError pydantic reports like any other."""
+    try:
+        return Path(raw).expanduser()
+    except RuntimeError as err:
+        raise ValueError(f"{raw}: {err}") from None
 
 
 NonEmpty = Annotated[StrictStr, StringConstraints(min_length=1)]
@@ -131,6 +176,23 @@ NonEmpty = Annotated[StrictStr, StringConstraints(min_length=1)]
 # field of that name would shadow inside its model.
 Day = Annotated[date, Strict()]
 Unit = Annotated[StrictStr, StringConstraints(pattern=r"^[^/\s]+\.[a-z]+$")]
+ESSENTIAL = (
+    "systemd-",
+    "dbus",
+    "getty",
+    "greetd",
+    "sshd",
+    "NetworkManager",
+    "polkit",
+    "udev",
+    "iwd",
+    "wpa_supplicant",
+    "nftables",
+    "iptables",
+    "default.target",
+    "multi-user.target",
+    "graphical.target",
+)
 Package = Annotated[StrictStr, StringConstraints(pattern=r"^[a-z0-9@._+-]+$")]
 
 
@@ -148,12 +210,12 @@ class Group(BaseModel):
     @classmethod
     def guarded(cls, paths: list[str]) -> list[str]:
         for raw in paths:
-            if why := refusal(Path(raw).expanduser()):
+            if why := refusal(expand(raw)):
                 raise ValueError(f"{raw}: {why}")
         return paths
 
     def entries(self) -> list[Entry]:
-        return [Entry(Path(p).expanduser(), self.stale, self.date) for p in self.paths]
+        return [Entry(expand(p), self.stale, self.date) for p in self.paths]
 
 
 class Units(BaseModel):
@@ -161,6 +223,16 @@ class Units(BaseModel):
 
     user: list[Unit] = []
     system: list[Unit] = []
+
+    @field_validator("system")
+    @classmethod
+    def ours(cls, units: list[str]) -> list[str]:
+        """Only units install.py placed: removing the enablement of one the
+        system ships would cost logins, the network or the bus."""
+        for unit in units:
+            if unit.startswith(ESSENTIAL):
+                raise ValueError(f"{unit}: a system-owned unit, never disabled here")
+        return units
 
 
 class Packages(BaseModel):
@@ -586,7 +658,7 @@ MIGRATIONS: tuple[type[Migration], ...] = (
 )
 
 
-class Cleanup:
+class Migrate:
     """Owns the CLI: select the migrations, run them in order, summarise."""
 
     @click.command(context_settings={"help_option_names": ["-h", "--help"]})
@@ -643,11 +715,13 @@ class Cleanup:
                 console.print("[green]No cleanup pending.[/]" + manual)
             return
 
-        if changes:
-            ctx.run("systemctl", "--user", "daemon-reload")
-            ctx.run("systemctl", "daemon-reload", privileged=True)
-            if ctx.fonts_removed:
-                ctx.run("fc-cache", "-f")
+        # Every -y run, not only one that changed something: a run that removed
+        # unit links and then died would otherwise leave the next run with
+        # nothing to do and the units still loaded until reboot.
+        ctx.run("systemctl", "--user", "daemon-reload")
+        ctx.run("systemctl", "daemon-reload", privileged=True)
+        if ctx.fonts_removed:
+            ctx.run("fc-cache", "-f")
         if ctx.failures:
             console.print(
                 f"[red]{ctx.failures} change(s) failed, see above.[/] "
@@ -664,4 +738,4 @@ class Cleanup:
 
 
 if __name__ == "__main__":
-    sys.exit(Cleanup.cli())
+    sys.exit(Migrate.cli())

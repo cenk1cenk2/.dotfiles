@@ -1,4 +1,4 @@
-#!/usr/bin/env -S sh -c 'd="$(dirname "$0")"; uv sync -q --project "$d" && exec "$d/.venv/bin/python" "$0" "$@"'
+#!/usr/bin/env -S sh -c 'd="$(dirname "$0")"; uv sync -q --locked --project "$d" && exec "$d/.venv/bin/python" "$0" "$@"'
 # vim: ft=python
 """Install a package's tracked files as real files, where stow would link them.
 
@@ -239,7 +239,7 @@ def git(*args: str) -> str:
 NonEmpty = Annotated[StrictStr, StringConstraints(min_length=1)]
 # What `stat` prints, so a declared mode compares equal to the live one: "440"
 # would install fine and then read as changed on every run.
-Mode = Annotated[StrictStr, StringConstraints(pattern=r"^0[0-7]{3}$")]
+Mode = Annotated[StrictStr, StringConstraints(pattern=r"^[0-7]{4}$")]
 Owner = Annotated[StrictStr, StringConstraints(pattern=r"^[^:\s]+:[^:\s]+$")]
 
 

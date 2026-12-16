@@ -83,10 +83,16 @@ automatically dead; see `.docs/kitty/`.
   for what the adopted `pacman/*.txt` lists are missing (a list counts once
   more than half of it is installed) and for removed packages still present.
 - **What gets removed is data in `migrate.toml`**, validated by pydantic before
-  anything runs: unknown keys, a path that is `/`, `~`, a shared directory such
-  as `/etc` or `~/.config` (or an ancestor of one), anything under
-  `/etc/pam.d` or `/etc/sudoers.d` or inside the repo, a relative path, a glob,
-  a duplicate, or a `[[system]]` path in `~` (and the reverse) all stop the run.
+  anything runs, and checked again right before each `rm -rf`. A path must sit
+  under `~`, `/etc` or `/usr/local`; it is refused when it is `/`, `~`, a
+  shared directory such as `/etc` or `~/.config` (or an ancestor of one), auth
+  or boot config (`/etc/pam.d`, `/etc/sudoers*`, `/etc/passwd`, `/etc/shadow`,
+  `/etc/fstab`, `~/.ssh` and the like), inside the repo, reached through a
+  symlinked parent that leads to any of those, relative, a glob, written with a
+  leading `//`, or a whole `.wants`/`.requires` directory. Duplicates, a
+  `[[system]]` path in `~` (and the reverse), unknown keys and a system unit
+  the OS ships (`systemd-*`, `NetworkManager`, `sshd`, `greetd`, ...) stop the
+  run too.
 - **Every retirement records its cleanup in the same commit.** Neither stow,
   `install.py` nor yay deletes anything, so a removal that only edits the repo
   leaves every machine that already deployed it carrying the old copy. In
@@ -125,7 +131,7 @@ automatically dead; see `.docs/kitty/`.
     every login until repaired by hand.
 - **A `.install.toml` path matching no file is an error**, not a silent
   no-op, and so is an unknown key or strategy name, or a mode that is not a
-  four-digit octal string like `0440`. The mistake this catches is
+  four-digit octal string like `0440` or `4755`. The mistake this catches is
   the package-prefixed spelling (`rootfs/etc/sudoers.d/clamav` instead of
   `etc/sudoers.d/clamav`), which would install that file 0644 and skip its
   validation without a word. A package that declares `sudo` owns its files
