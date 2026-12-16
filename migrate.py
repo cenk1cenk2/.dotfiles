@@ -202,6 +202,7 @@ ESSENTIAL = (
     "dbus",
     "getty",
     "greetd",
+    "display-manager",
     "sshd",
     "NetworkManager",
     "polkit",
