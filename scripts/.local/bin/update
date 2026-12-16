@@ -1,0 +1,319 @@
+#!/usr/bin/env -S sh -c 'd="$(dirname "$0")"; uv sync -q --project "$d" && exec "$d/.venv/bin/python" "$0" "$@"'
+# vim: ft=python
+"""Update workstation configuration and packages."""
+
+from __future__ import annotations
+
+import logging
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import ClassVar, TextIO
+
+import click
+from click.shell_completion import get_completion_class
+from dotlib.cli import create_logger
+from rich.console import Console, Group
+from rich.live import Live
+from rich.prompt import Confirm
+from rich.spinner import Spinner
+from rich.table import Table
+from rich.text import Text
+
+console = Console()
+log = logging.getLogger("update")
+
+
+class Update:
+    STEPS: ClassVar[dict[str, str]] = {
+        "nvim": "Neovim",
+        "agents": "Agents",
+        "system": "System packages",
+        "mise": "Mise tools",
+        "dotfiles": "Dotfiles",
+    }
+
+    def __init__(self, force: bool, verbose: bool, full: bool) -> None:
+        self.force = force
+        self.full = full
+        self.compact = console.is_interactive and sys.stderr.isatty() and not verbose
+        self.results: dict[str, tuple[Text, float]] = {}
+        self.retry: str | None = None
+
+    @contextmanager
+    def stage(self, name: str, *, check: bool = False) -> Iterator[None]:
+        title = self.STEPS[name]
+        if self.full:
+            title = f"{len(self.results) + 1}/{len(self.STEPS)}  {title}"
+        console.rule(f"[bold yellow]{title}[/]", align="left")
+        start = time.monotonic()
+        status = Text("Failed", style="red")
+        self.retry = name
+        try:
+            yield
+            status = Text("Checked" if check else "Complete", style="green")
+            self.retry = None
+        except KeyboardInterrupt:
+            status = Text("Interrupted", style="yellow")
+            raise
+        finally:
+            elapsed = time.monotonic() - start
+            self.results[name] = status, elapsed
+            if not self.full:
+                console.print(status, f"[dim]{elapsed:.1f}s[/]")
+
+    def summary(self) -> None:
+        table = Table("Component", "Status", header_style="bold", box=None)
+        table.add_column("Elapsed", justify="right", style="dim")
+        elapsed = 0.0
+        for name, title in self.STEPS.items():
+            if name not in self.results:
+                table.add_row(title, "[dim]Skipped[/]", "-")
+                continue
+            status, duration = self.results[name]
+            elapsed += duration
+            table.add_row(title, status, f"{duration:.1f}s")
+        color = "yellow" if self.retry else "green"
+        console.rule(f"[bold {color}]Update summary[/]")
+        console.print(table)
+        console.print(f"Elapsed: [bold]{elapsed:.1f}s[/]")
+        if self.retry:
+            console.print(f"Retry this step: [bold cyan]update {self.retry}[/]")
+
+    @contextmanager
+    def output(self, label: str | None) -> Iterator[TextIO]:
+        # Prompts, check results and verbose traces must never disappear with a live view.
+        if not label or not self.compact:
+            if label:
+                console.print(f"[dim]{label}[/]")
+            yield sys.stderr
+            return
+
+        with tempfile.TemporaryFile(
+            mode="w+", encoding="utf-8", errors="replace"
+        ) as stream:
+            spinner = Spinner("line", text=label, style="yellow")
+
+            def tail() -> Group:
+                fd = stream.fileno()
+                offset = max(0, os.fstat(fd).st_size - 8192)
+                lines = os.pread(fd, 8192, offset).decode(errors="replace").splitlines()
+                return Group(
+                    spinner, Text("\n".join(lines[-4:]), style="dim", no_wrap=True)
+                )
+
+            try:
+                with Live(
+                    get_renderable=tail,
+                    console=console,
+                    transient=True,
+                    redirect_stdout=False,
+                    redirect_stderr=False,
+                ):
+                    yield stream
+            except Exception, KeyboardInterrupt:
+                stream.seek(0)
+                shutil.copyfileobj(stream, sys.stderr)
+                raise
+
+    def run(
+        self,
+        *cmd: str,
+        cwd: Path | None = None,
+        ok: tuple[int, ...] = (0,),
+        collapse: str | None = None,
+    ) -> int:
+        log.debug("spawn: %s", " ".join(cmd))
+        try:
+            with self.output(collapse) as output:
+                result = subprocess.run(
+                    cmd,
+                    cwd=cwd,
+                    stdout=output,
+                    stderr=output,
+                    timeout=3600,
+                    check=False,
+                )
+                if result.returncode not in ok:
+                    raise click.ClickException(
+                        f"{' '.join(cmd)} exited with {result.returncode}."
+                    )
+        except subprocess.TimeoutExpired:
+            raise click.ClickException(f"{cmd[0]} timed out after an hour.") from None
+        except OSError as exc:
+            raise click.ClickException(str(exc)) from exc
+
+        return result.returncode
+
+    def pull(self, directory: Path, branch: str) -> None:
+        console.print(f"[dim]Repository[/]  {directory.name}  [cyan]{branch}[/]")
+        quiet = ["--quiet"] if self.compact else []
+        self.run("git", "fetch", *quiet, "origin", branch, cwd=directory)
+        if (
+            self.run(
+                "git",
+                "merge-base",
+                "--is-ancestor",
+                "FETCH_HEAD",
+                "HEAD",
+                cwd=directory,
+                ok=(0, 1),
+            )
+            == 0
+        ):
+            console.print("[dim]Already up to date.[/]")
+            return
+
+        self.run(
+            "git",
+            "--no-pager",
+            "log",
+            "--oneline",
+            "--no-merges",
+            "HEAD..FETCH_HEAD",
+            cwd=directory,
+            collapse="Incoming commits",
+        )
+        self.run(
+            "git",
+            "--no-pager",
+            "diff",
+            "--stat",
+            "HEAD..FETCH_HEAD",
+            cwd=directory,
+            collapse="Changed files",
+        )
+        self.run("git", "merge", *quiet, "--ff-only", "FETCH_HEAD", cwd=directory)
+        if self.compact:
+            console.print("[green]Fast-forwarded.[/]")
+
+    @click.group(
+        invoke_without_command=True,
+        context_settings={"help_option_names": ["-h", "--help"]},
+    )
+    @click.option("-f", "--force", is_flag=True, help="Skip prompts where supported.")
+    @click.option("-v", "--verbose", is_flag=True, help="Show subprocess traces.")
+    @click.pass_context
+    def cli(ctx: click.Context, force: bool, verbose: bool) -> None:
+        """Update a single component or run full workstation maintenance."""
+        create_logger(verbose)
+        ctx.obj = Update(force, verbose, ctx.invoked_subcommand is None)
+        if ctx.invoked_subcommand is not None:
+            return
+
+        console.print(
+            "[bold]Workstation update[/]  [dim]"
+            + " / ".join(Update.STEPS.values())
+            + "[/]"
+        )
+        if (
+            not force
+            and sys.stdin.isatty()
+            and console.is_terminal
+            and not Confirm.ask("Run all five steps?", default=True)
+        ):
+            return
+
+        try:
+            for name in Update.STEPS:
+                ctx.invoke(Update.cli.commands[name])
+        finally:
+            ctx.obj.summary()
+
+    @cli.command("nvim")
+    @click.pass_obj
+    def cmd_nvim(self) -> None:
+        """Update Neovim and its configuration."""
+        with self.stage("nvim"):
+            directory = Path.home() / ".config/nvim"
+            self.pull(directory, "rolling")
+            console.print("[dim]Installing Neovim[/]")
+            self.run("./utils/install-latest-neovim.sh", cwd=directory)
+            self.run(
+                "nvim",
+                "--headless",
+                "+LvimHeadlessUpdate",
+                cwd=directory,
+                collapse="Updating Neovim plugins",
+            )
+
+    @cli.command("agents")
+    @click.pass_obj
+    def cmd_agents(self) -> None:
+        """Update and deploy the agent catalog and tools."""
+        with self.stage("agents"):
+            directory = Path.home() / ".agents"
+            self.pull(directory, "main")
+            console.print("[dim]Deploying[/]")
+            self.run("task", "deploy:run", cwd=directory)
+
+    @cli.command("dotfiles")
+    @click.pass_obj
+    def cmd_dotfiles(self) -> None:
+        """Update and deploy dotfiles."""
+        with self.stage("dotfiles"):
+            directory = Path.home() / ".dotfiles"
+            self.pull(directory, "master")
+            console.print("[dim]Deploying[/]")
+            self.run("task", "deploy:run", cwd=directory)
+
+    @cli.command("system")
+    @click.option("-c", "--check", is_flag=True, help="Only list available updates.")
+    @click.option(
+        "-A/-p",
+        "--all-packages/--packages",
+        "devel",
+        default=True,
+        help="Include AUR development packages (default) or skip them.",
+    )
+    @click.option("-f", "--force", is_flag=True, help="Skip package prompts.")
+    @click.pass_obj
+    def cmd_system(self, check: bool, devel: bool, force: bool) -> None:
+        """Update system and AUR packages."""
+        with self.stage("system", check=check):
+            devel_args = ["--devel"] if devel else []
+            if check:
+                if self.run("checkupdates", ok=(0, 2)) == 2:
+                    console.print("[dim]No system updates.[/]")
+                console.print("[bold]AUR packages[/]")
+                self.run("yay", "-Qu", "--aur", *devel_args)
+                return
+
+            args = ["yay", "-Syu"]
+            if force or self.force:
+                args.append("--noconfirm")
+            self.run(*args, *devel_args)
+
+    @cli.command("mise")
+    @click.option("-c", "--check", is_flag=True, help="Only list available updates.")
+    @click.option("-f", "--force", is_flag=True, help="Skip upgrade prompts.")
+    @click.pass_obj
+    def cmd_mise(self, check: bool, force: bool) -> None:
+        """Upgrade mise tools and clear the cache."""
+        with self.stage("mise", check=check):
+            if check:
+                self.run("mise", "upgrade", "--dry-run")
+                return
+
+            self.run("mise", "upgrade", *(["--yes"] if force or self.force else []))
+            self.run("mise", "cache", "clear", collapse="Clearing the Mise cache")
+
+    @cli.command("completion")
+    @click.argument("shell", type=click.Choice(["zsh"]), default="zsh")
+    @click.pass_context
+    def cmd_completion(ctx: click.Context, shell: str) -> None:
+        """Print the shell completion script."""
+        completion = get_completion_class(shell)
+        prog = ctx.find_root().info_name or "update"
+        variable = f"_{prog.replace('-', '_').upper()}_COMPLETE"
+        click.echo(completion(ctx.find_root().command, {}, prog, variable).source())
+
+
+if __name__ == "__main__":
+    Update.cli()

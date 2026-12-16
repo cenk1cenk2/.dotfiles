@@ -1,0 +1,201 @@
+#!/usr/bin/env -S sh -c 'd="$(dirname "$0")"; uv sync -q --project "$d" && exec "$d/.venv/bin/python" "$0" "$@"'
+# vim: ft=python
+"""Browse Pueue tasks and manage the selection in fzf."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import shlex
+import subprocess
+import sys
+from typing import ClassVar
+
+import click
+from click.shell_completion import get_completion_class
+from dotlib.cli import create_logger
+from rich.console import Console
+from rich.prompt import Confirm
+from rich.table import Table
+from rich.text import Text
+
+console = Console()
+log = logging.getLogger("qf")
+
+
+class Queue:
+    ACTIONS: ClassVar[dict[str, list[str]]] = {
+        "ctrl-p": ["pause"],
+        "ctrl-s": ["start"],
+        "ctrl-r": ["restart", "-ik"],
+        "ctrl-q": ["remove"],
+        "ctrl-k": ["kill"],
+        "ctrl-x": ["clean"],
+        "ctrl-f": ["reload"],
+        "ctrl-l": ["log", "--full"],
+        "": ["follow"],
+    }
+
+    @staticmethod
+    def tasks() -> dict[str, dict]:
+        cmd = ["pueue", "status", "--json"]
+        log.debug("spawn: %s", " ".join(cmd))
+        result = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=10, check=False
+        )
+        log.debug("pueue stderr: %s", result.stderr)
+        if result.returncode:
+            raise click.ClickException(
+                result.stderr.strip() or "Cannot read Pueue status."
+            )
+        try:
+            tasks = json.loads(result.stdout)["tasks"]
+            if not isinstance(tasks, dict) or not all(key.isdecimal() for key in tasks):
+                raise ValueError
+        except ValueError, TypeError, KeyError:
+            raise click.ClickException("Invalid Pueue status.") from None
+        return tasks
+
+    @staticmethod
+    def rows(tasks: dict[str, dict]) -> str:
+        table = Table(
+            box=None, pad_edge=False, padding=(0, 2, 0, 0), header_style="bold"
+        )
+        for header in ("ID", "STATUS", "GROUP", "STARTED", "DIRECTORY", "COMMAND"):
+            table.add_column(header, no_wrap=True)
+        for task_id, task in tasks.items():
+            status = task["status"]
+            if isinstance(status, dict):
+                status, detail = next(iter(status.items()))
+                if isinstance(detail, dict):
+                    status = detail.get("result", status)
+            if isinstance(status, dict):
+                status = "Failed"
+            color = {"Success": "green", "Running": "cyan", "Failed": "red"}.get(
+                status, "yellow"
+            )
+            # One fzf record per task, even for multiline commands.
+            group, path, command = (
+                re.sub(r"[\x00-\x1f\x7f]", " ", task[key])
+                for key in ("group", "path", "command")
+            )
+            table.add_row(
+                Text(task_id),
+                Text(status, style=color),
+                Text(group[:24]),
+                Text((task.get("start") or "-")[:19].replace("T", " "), style="dim"),
+                Text(path[-32:], style="dim"),
+                Text(command[:512]),
+            )
+        output = Console(force_terminal=True, color_system="standard", width=10_000)
+        with output.capture() as capture:
+            output.print(table)
+        return "\n".join(line.rstrip() for line in capture.get().splitlines())
+
+    @staticmethod
+    def choose(tasks: dict[str, dict]) -> tuple[str, list[str]]:
+        cmd = [
+            *shlex.split(os.environ.get("FZF_COMMAND") or "fzf"),
+            "--ansi",
+            "--multi",
+            "--layout=reverse",
+            "--header-lines=1",
+            "--prompt=Queue > ",
+            "--header=Enter follow | Ctrl-L log | Ctrl-F refresh | Ctrl-P pause | Ctrl-S start\nCtrl-R restart | Ctrl-K kill | Ctrl-Q remove | Ctrl-X clean | Ctrl-/ preview",
+            "--expect=" + ",".join(key for key in Queue.ACTIONS if key),
+            "--preview=pueue log --full {1}",
+            "--preview-window=down,60%,wrap,follow",
+            "--bind=ctrl-/:toggle-preview",
+        ]
+        log.debug("spawn: %s", " ".join(cmd))
+        result = subprocess.run(
+            cmd,
+            input=Queue.rows(tasks),
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=sys.stderr,
+            timeout=3600,
+            check=False,
+        )
+        if result.returncode in (1, 130):
+            return "cancel", []
+        if result.returncode:
+            raise click.ClickException(f"fzf exited with {result.returncode}.")
+        key, *rows = result.stdout.split("\n")
+        ids = [row.split(maxsplit=1)[0] for row in rows if row.strip()]
+        if (
+            key not in Queue.ACTIONS
+            or not ids
+            or any(task_id not in tasks for task_id in ids)
+        ):
+            raise click.ClickException("Invalid task selection.")
+        return key, ids
+
+    @staticmethod
+    def browse() -> None:
+        while True:
+            tasks = Queue.tasks()
+            if not tasks:
+                console.print("[dim]No queued or finished tasks.[/]")
+                return
+            key, ids = Queue.choose(tasks)
+            if key == "cancel":
+                return
+            action, *options = Queue.ACTIONS[key]
+            if action == "reload":
+                continue
+            if action == "clean":
+                if not Confirm.ask("Clean all finished tasks?", default=False):
+                    continue
+                ids = []
+            elif action in {"kill", "remove", "restart"} and not Confirm.ask(
+                f"{action.title()} tasks {', '.join(ids)}?", default=False
+            ):
+                continue
+            if action == "follow" and len(ids) != 1:
+                console.print("[yellow]Select one task to follow.[/]")
+                continue
+
+            cmd = ["pueue", action, *options, *ids]
+            log.debug("spawn: %s", " ".join(cmd))
+            if action in {"log", "follow"}:
+                os.execvp("pueue", cmd)
+            result = subprocess.run(
+                cmd, stdout=sys.stderr, stderr=sys.stderr, timeout=30, check=False
+            )
+            if result.returncode:
+                raise click.ClickException(
+                    f"pueue {action} exited with {result.returncode}."
+                )
+
+    @click.group(
+        invoke_without_command=True,
+        context_settings={"help_option_names": ["-h", "--help"]},
+    )
+    @click.option("-v", "--verbose", is_flag=True, help="Show subprocess traces.")
+    @click.pass_context
+    def cli(ctx: click.Context, verbose: bool) -> None:
+        """Filter tasks with fzf. Use Tab to select multiple tasks."""
+        if ctx.invoked_subcommand is not None:
+            return
+        create_logger(verbose)
+        try:
+            Queue.browse()
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise click.ClickException(str(exc)) from exc
+
+    @cli.command("completion")
+    @click.argument("shell", type=click.Choice(["zsh"]), default="zsh")
+    @click.pass_context
+    def cmd_completion(ctx: click.Context, shell: str) -> None:
+        """Print the shell completion script."""
+        completion = get_completion_class(shell)
+        prog = ctx.find_root().info_name or "qf"
+        variable = f"_{prog.replace('-', '_').upper()}_COMPLETE"
+        click.echo(completion(ctx.find_root().command, {}, prog, variable).source())
+
+
+if __name__ == "__main__":
+    Queue.cli()

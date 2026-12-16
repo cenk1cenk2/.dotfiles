@@ -1,0 +1,136 @@
+#!/usr/bin/env -S sh -c 'd="$(dirname "$0")"; uv sync -q --project "$d" && exec "$d/.venv/bin/python" "$0" "$@"'
+# vim: ft=python
+"""Run Argo CD in core mode without touching saved logins."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import click
+from dotlib.cli import create_logger
+
+log = logging.getLogger("argocd-core")
+
+
+class ArgoCore:
+    CONFIG = """contexts: [{name: kubernetes, server: kubernetes, user: kubernetes}]
+current-context: kubernetes
+servers: [{server: kubernetes, core: true}]
+users: [{name: kubernetes}]
+"""
+    COMPLETION = r"""_argocd_core_completion() {
+  if (( CURRENT == 2 )); then
+    local -a contexts=(${(f)"$(command kubectl config get-contexts -o name 2>/dev/null)"})
+    compadd -- "${contexts[@]}"
+  else
+    _argocd
+  fi
+}
+compdef _argocd_core_completion argocd-core"""
+
+    @staticmethod
+    def kubeconfig(context: str) -> dict:
+        cmd = [
+            "kubectl",
+            "config",
+            "view",
+            "--raw",
+            "--minify",
+            "--context",
+            context,
+            "-o",
+            "json",
+        ]
+        log.debug("spawn: %s", " ".join(cmd))
+        result = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=15, check=False
+        )
+        log.debug("kubectl stderr: %s", result.stderr)
+        if result.returncode:
+            raise click.ClickException(
+                result.stderr.strip() or f"Unknown context: {context}"
+            )
+        try:
+            config = json.loads(result.stdout)
+            (selected,) = config["contexts"]
+            if selected["name"] != context:
+                raise click.ClickException(f"kubectl did not select {context}.")
+            selected["context"]["namespace"] = "argocd"
+        except ValueError, KeyError, TypeError:
+            raise click.ClickException(
+                "Expected one valid Kubernetes context."
+            ) from None
+        return config
+
+    @click.command(
+        context_settings={
+            "allow_interspersed_args": False,
+            "help_option_names": ["-h", "--help"],
+        }
+    )
+    @click.argument("context")
+    @click.argument("args", nargs=-1, type=click.UNPROCESSED)
+    @click.option("-v", "--verbose", is_flag=True, help="Show subprocess traces.")
+    def cli(context: str, args: tuple[str, ...], verbose: bool) -> None:
+        """Run Argo CD against CONTEXT in the argocd namespace."""
+        if context == "completion" and args == ("zsh",):
+            click.echo(ArgoCore.COMPLETION)
+            return
+        create_logger(verbose)
+        complete = context == "__complete"
+        if complete:
+            if not args or not args[0]:
+                return
+            context, args = args[0], args[1:]
+
+        try:
+            config = ArgoCore.kubeconfig(context)
+            with tempfile.TemporaryDirectory(prefix="argocd-core-") as directory:
+                kube = Path(directory) / "kubeconfig"
+                argo = Path(directory) / "config"
+                for path, content in (
+                    (kube, json.dumps(config)),
+                    (argo, ArgoCore.CONFIG),
+                ):
+                    path.touch(mode=0o600)
+                    path.write_text(content)
+
+                cmd = ["argocd"]
+                if complete:
+                    cmd.append("__complete")
+                cmd.extend(["--config", str(argo), "--core", "--kube-context", context])
+                # Forward CLI output verbatim; extra arguments can include secrets.
+                log.debug("spawn: %s ...", " ".join(cmd))
+                cmd.extend(args)
+                result = subprocess.run(
+                    cmd,
+                    env={**os.environ, "KUBECONFIG": str(kube)},
+                    stdout=sys.stdout,
+                    stderr=sys.stderr,
+                    timeout=15 if complete else 3600,
+                    check=False,
+                )
+        except click.ClickException:
+            if complete:
+                return
+            raise
+        except subprocess.TimeoutExpired:
+            if complete:
+                return
+            raise click.ClickException("Command timed out.") from None
+        except OSError as exc:
+            if complete:
+                return
+            raise click.ClickException(str(exc)) from exc
+
+        raise SystemExit(result.returncode)
+
+
+if __name__ == "__main__":
+    ArgoCore.cli()
