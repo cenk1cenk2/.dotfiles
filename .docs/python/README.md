@@ -90,7 +90,8 @@
 - **The root `pyproject.toml` is the one repo-relative exception.** It
   backs `install.py` and `cleanup.py`, which run from the checkout and are
   never stowed, so its `dotlib` path is `wayland/.config/wayland/lib`.
-  They use the same uv trampoline, click and rich as every other script:
+  They use the same uv trampoline, click and rich as every other script, and
+  pydantic models validate `.install.toml` before anything is planned:
   provisioning installs `uv` through mise before it runs `task deploy:run`.
 
 - `dotlib/__init__.py` is deliberately **empty** — import submodules

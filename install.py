@@ -39,7 +39,6 @@ import difflib
 import json
 import logging
 import os
-import re
 import subprocess
 import sys
 import tomllib
@@ -49,10 +48,19 @@ from enum import StrEnum
 from grp import getgrgid
 from pathlib import Path
 from pwd import getpwuid
-from typing import Protocol
+from typing import Annotated, Protocol
 
 import click
 from dotlib.cli import create_logger
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictStr,
+    StringConstraints,
+    ValidationError,
+)
 from rich.console import Console
 from rich.markup import escape
 from rich.text import Text
@@ -60,19 +68,8 @@ from rich.text import Text
 REPO = Path(__file__).resolve().parent
 BACKUPS = Path(os.path.expanduser("~/.local/state/dotfiles/install"))
 CONFIG = ".install.toml"
-# What `stat` prints, so a declared mode compares equal to the live one: "440"
-# would install fine and then read as changed on every run.
-MODE = re.compile(r"0[0-7]{3}")
 MANIFEST = "manifest.json"
 SPAWN_TIMEOUT = 300
-
-# Every key `.install.toml` may carry. Unknown keys are rejected rather than
-# ignored: this file decides whether a sudoers snippet gets validated, and a
-# silently-dropped typo is exactly the failure that would not be noticed.
-KEYS = frozenset(
-    ("target", "owner", "sudo", "dir_mode", "modes", "ignore", "rules", "post")
-)
-RULE_KEYS = frozenset(("paths", "write", "validate"))
 
 
 class Write(StrEnum):
@@ -236,64 +233,59 @@ def git(*args: str) -> str:
     return done.stdout
 
 
-def typed(name: str, raw: dict, key: str, kind: type, default: object) -> object:
-    """One config value, or a clean error naming the type that was expected.
+# Strict: no coercion. "true" is not a bool and 1 is not a string, and a bare
+# string where a list belongs is an error -- `tuple("etc/pam.d/")` would be ten
+# one-character prefixes, matching nearly every path instead of the directory.
+NonEmpty = Annotated[StrictStr, StringConstraints(min_length=1)]
+# What `stat` prints, so a declared mode compares equal to the live one: "440"
+# would install fine and then read as changed on every run.
+Mode = Annotated[StrictStr, StringConstraints(pattern=r"^0[0-7]{3}$")]
+Owner = Annotated[StrictStr, StringConstraints(pattern=r"^[^:\s]+:[^:\s]+$")]
 
-    JSON makes a string and a list of strings easy to confuse, and the failure
-    is silent rather than loud: `tuple("etc/pam.d/")` is ten one-character
-    prefixes, so a rule written as a bare string matches every path beginning
-    with any of `e t c / p a m . d` instead of the directory it names.
-    """
-    value = raw.get(key, default)
-    if not isinstance(value, kind) or (kind is not bool and isinstance(value, bool)):
-        raise SystemExit(
-            f"{name}/{CONFIG}: {key} must be {kind.__name__}, "
-            f"got {type(value).__name__} ({value!r})"
+
+class RuleConfig(BaseModel):
+    """One `[[rules]]` table. Unknown keys are rejected rather than ignored:
+    this decides whether a sudoers snippet gets validated, and a dropped typo
+    is exactly the failure that would not be noticed."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    paths: Annotated[list[NonEmpty], Field(min_length=1)]
+    write: Write = Write.INSTALL
+    check: Validate | None = Field(None, alias="validate")
+
+
+class PackageConfig(BaseModel):
+    """A whole `.install.toml`."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    target: NonEmpty = "~"
+    sudo: StrictBool = False
+    owner: Owner | None = None
+    dir_mode: Mode = "0755"
+    modes: dict[NonEmpty, Mode] = {}
+    ignore: list[NonEmpty] = []
+    rules: list[RuleConfig] = []
+    post: list[Annotated[list[NonEmpty], Field(min_length=1)]] = []
+
+    def package(self, name: str) -> Package:
+        return Package(
+            name=name,
+            target=Path(os.path.expanduser(self.target)),
+            # A package that writes as root owns its files as root. Defaulting
+            # to the invoking user would drop cenk-owned files into /etc, and
+            # sudo refuses to read a sudoers snippet it does not own.
+            owner=self.owner or ("root:root" if self.sudo else me()),
+            sudo=self.sudo,
+            dir_mode=self.dir_mode,
+            modes=dict(self.modes),
+            ignore=tuple(self.ignore),
+            rules=tuple(
+                Rule(tuple(rule.paths), rule.write, rule.check) for rule in self.rules
+            ),
+            post=tuple(tuple(cmd) for cmd in self.post),
         )
-    return value
-
-
-def strings(name: str, key: str, value: list) -> tuple[str, ...]:
-    """A config list that must hold only non-empty strings."""
-    for item in value:
-        if not isinstance(item, str) or not item:
-            raise SystemExit(
-                f"{name}/{CONFIG}: every {key} entry must be a non-empty string, "
-                f"got {item!r}"
-            )
-    return tuple(value)
-
-
-def rule_of(name: str, raw: object) -> Rule:
-    """One `rules` entry, rejecting anything this script cannot honour."""
-    if not isinstance(raw, dict):
-        raise SystemExit(f"{name}/{CONFIG}: every rule must be a table")
-    unknown = sorted(set(raw) - RULE_KEYS)
-    if unknown:
-        raise SystemExit(f"{name}/{CONFIG}: unknown rule key(s) {', '.join(unknown)}")
-
-    paths = strings(name, "rules[].paths", typed(name, raw, "paths", list, []))
-    if not paths:
-        raise SystemExit(f"{name}/{CONFIG}: a rule needs a non-empty 'paths'")
-
-    raw_write = raw.get("write", Write.INSTALL.value)
-    try:
-        write = Write(raw_write)
-    except ValueError:
-        raise SystemExit(
-            f"{name}/{CONFIG}: unknown write strategy {raw_write!r}, "
-            f"expected one of {', '.join(Write)}"
-        ) from None
-
-    raw_validate = raw.get("validate")
-    try:
-        validate = None if raw_validate is None else Validate(raw_validate)
-    except ValueError:
-        raise SystemExit(
-            f"{name}/{CONFIG}: unknown validate strategy {raw_validate!r}, "
-            f"expected one of {', '.join(Validate)}"
-        ) from None
-    return Rule(paths, write, validate)
 
 
 def load(name: str) -> Package:
@@ -301,61 +293,20 @@ def load(name: str) -> Package:
     path = REPO / name / CONFIG
     try:
         raw = tomllib.loads(path.read_text())
+        return PackageConfig.model_validate(raw).package(name)
     except FileNotFoundError:
         raise SystemExit(
             f"{name}: no {CONFIG}, so this script does not install it"
         ) from None
     except tomllib.TOMLDecodeError as err:
         raise SystemExit(f"{name}/{CONFIG}: {err}") from None
-
-    unknown = sorted(set(raw) - KEYS)
-    if unknown:
-        raise SystemExit(f"{name}/{CONFIG}: unknown key(s) {', '.join(unknown)}")
-
-    sudo = typed(name, raw, "sudo", bool, False)
-    # A package that writes as root owns its files as root. Defaulting to the
-    # invoking user would drop cenk-owned files into /etc, and sudo refuses to
-    # read a sudoers snippet it does not own -- that alone locks you out.
-    owner = typed(name, raw, "owner", str, "root:root" if sudo else me())
-    if owner.count(":") != 1 or not all(owner.split(":")):
-        raise SystemExit(f"{name}/{CONFIG}: owner must be 'user:group', got {owner!r}")
-
-    modes = typed(name, raw, "modes", dict, {})
-    for key, value in modes.items():
-        if not isinstance(value, str) or not MODE.fullmatch(value):
-            raise SystemExit(
-                f"{name}/{CONFIG}: modes maps a path to a four-digit octal "
-                f"string like '0644', got {key!r}: {value!r}"
-            )
-    dir_mode = typed(name, raw, "dir_mode", str, "0755")
-    if not MODE.fullmatch(dir_mode):
-        raise SystemExit(
-            f"{name}/{CONFIG}: dir_mode must be a four-digit octal string "
-            f"like '0755', got {dir_mode!r}"
+    except ValidationError as err:
+        problems = "; ".join(
+            f"{'.'.join(map(str, e['loc'])) or '(root)'}: {e['msg']} "
+            f"(got {e['input']!r})"
+            for e in err.errors(include_url=False)
         )
-
-    post = []
-    for cmd in typed(name, raw, "post", list, []):
-        if not isinstance(cmd, list) or not cmd:
-            raise SystemExit(
-                f"{name}/{CONFIG}: every post entry is a non-empty list of "
-                f"argv strings, got {cmd!r}"
-            )
-        post.append(strings(name, "post[]", cmd))
-
-    return Package(
-        name=name,
-        target=Path(os.path.expanduser(typed(name, raw, "target", str, "~"))),
-        owner=owner,
-        sudo=sudo,
-        dir_mode=dir_mode,
-        modes=dict(modes),
-        ignore=strings(name, "ignore", typed(name, raw, "ignore", list, [])),
-        rules=tuple(
-            rule_of(name, rule) for rule in typed(name, raw, "rules", list, [])
-        ),
-        post=tuple(post),
-    )
+        raise SystemExit(f"{name}/{CONFIG}: {problems}") from None
 
 
 def installable() -> list[str]:
