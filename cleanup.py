@@ -113,10 +113,21 @@ class Migration:
     def migrate(self) -> None:
         raise NotImplementedError(f"{type(self).__name__} does not implement migrate")
 
-    def change(self, what: str, action: list[str], privileged: bool = False) -> None:
-        """Record one change, and make it when applying."""
+    def change(
+        self,
+        what: str,
+        action: list[str],
+        privileged: bool = False,
+        check: bool = True,
+    ) -> None:
+        """Record one change, and make it when applying. With `check` off a
+        failure is noted and the run goes on rather than aborting."""
         if self.ctx.apply:
-            self.ctx.run(*action, privileged=privileged)
+            done = self.ctx.run(*action, privileged=privileged, check=check)
+            if done.returncode != 0:
+                detail = done.stderr.strip() or f"exit {done.returncode}"
+                self.note(f"[red]failed:[/] {escape(what)}: {escape(detail)}")
+                return
         self.changes.append(what)
 
     def settled(self, what: str) -> None:
@@ -360,23 +371,25 @@ class GeoclueRename(Migration):
         for unit in self.units:
             if self.ctx.systemctl("cat", unit).returncode != 0:
                 self.settled(f"not installed: {unit}")
-            elif self.into_repo(unit):
+            elif not (targets := self.targets(unit)):
+                self.settled(f"not enabled: {unit}")
+            elif any(t.is_relative_to(repo) for t in targets for repo in REPOS):
                 self.change(
                     f"re-enable {unit}",
                     ["systemctl", "reenable", unit],
                     privileged=True,
+                    check=False,
                 )
             else:
                 self.settled(f"enabled from /etc: {unit}")
 
-    def into_repo(self, unit: str) -> bool:
-        for link in Path("/etc/systemd/system").glob(f"*.wants/{unit}"):
-            if not link.is_symlink():
-                continue
-            target = Path(os.path.normpath(link.parent / os.readlink(link)))
-            if any(target.is_relative_to(repo) for repo in REPOS):
-                return True
-        return False
+    def targets(self, unit: str) -> list[Path]:
+        """Where each of the unit's .wants links resolves, dangling or not."""
+        return [
+            Path(os.path.normpath(link.parent / os.readlink(link)))
+            for link in Path("/etc/systemd/system").glob(f"*.wants/{unit}")
+            if link.is_symlink()
+        ]
 
 
 class RetiredUnits(Migration):
@@ -437,17 +450,22 @@ class Networkd(Migration):
             self.note("NetworkManager is not enabled here, networkd left alone")
             return
 
+        # One call for all of them: stopped one at a time, the socket could
+        # start the service again between the two.
+        running = []
         for unit in self.units:
             state = self.ctx.systemctl("is-enabled", unit).stdout.strip()
             active = self.ctx.systemctl("is-active", unit).returncode == 0
             if state in ("disabled", "masked") and not active:
                 self.settled(f"disabled: {unit}")
             else:
-                self.change(
-                    f"disable and stop {unit}",
-                    ["systemctl", "disable", "--now", unit],
-                    privileged=True,
-                )
+                running.append(unit)
+        if running:
+            self.change(
+                f"disable and stop {', '.join(running)}",
+                ["systemctl", "disable", "--now", *running],
+                privileged=True,
+            )
 
         wait = self.units[2]
         if self.ctx.systemctl("is-enabled", wait).stdout.strip() == "masked":
@@ -456,10 +474,10 @@ class Networkd(Migration):
             self.change(f"mask {wait}", ["systemctl", "mask", wait], privileged=True)
 
         for entry in self.files:
-            if entry.path.exists():
+            if entry.path.exists() or entry.path.is_symlink():
                 self.change(
                     f"remove {entry.path}",
-                    ["rm", "-f", "--", str(entry.path)],
+                    ["rm", "-rf", "--", str(entry.path)],
                     privileged=True,
                 )
             else:
@@ -557,14 +575,18 @@ class Cleanup:
             )
 
         ctx = Context(yes, verbose)
-        selected = [by_name[name] for name in migrations] or list(MIGRATIONS)
+        selected = [m for m in MIGRATIONS if not migrations or m.name in migrations]
         console.print("[bold]cleanup[/]" + ("" if ctx.apply else "[dim] (dry run)[/]"))
         console.print()
         changes = 0
         for migration in selected:
             step = migration(ctx)
-            step.migrate()
-            changes += step.report()
+            # Reported even when a change aborts the run, so what already
+            # happened is on screen above the traceback.
+            try:
+                step.migrate()
+            finally:
+                changes += step.report()
 
         console.print()
         if not ctx.apply:

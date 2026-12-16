@@ -748,6 +748,8 @@ def validator(kind: Validate) -> Validator:
     match kind:
         case Validate.SUDOERS:
             return SudoersValidator()
+        case _:
+            raise NotImplementedError(f"no validator for {kind}")
 
 
 def preflight(pending: list[Change]) -> list[str]:
@@ -835,6 +837,8 @@ def install_file(entry: Entry) -> Write:
             writer = InstallWriter()
         case Write.ATOMIC:
             writer = AtomicWriter()
+        case _:
+            raise NotImplementedError(f"no writer for {write}")
     writer.write(entry, place)
     return write
 
