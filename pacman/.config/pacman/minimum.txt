@@ -93,6 +93,7 @@ pipewire-alsa
 pipewire-audio
 pipewire-libcamera
 pipewire-pulse
+pipewire-roc
 playerctl
 polkit-gnome
 poweralertd

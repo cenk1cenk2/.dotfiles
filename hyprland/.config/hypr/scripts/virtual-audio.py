@@ -1,5 +1,5 @@
 #!/usr/bin/env -S sh -c 'd="$(dirname "$0")"; uv sync -q --project "$d" && exec "$d/.venv/bin/python" "$0" "$@"'
-"""Bring a remote machine's microphone in as a local source over RTP.
+"""Bring a remote machine's microphone in as a local source over RTP or Roc.
 
 `start` runs an RTP receiver here that shows up as a source, then reaches the
 peer over ssh and starts an RTP sender there that captures its default
@@ -7,7 +7,8 @@ source. Both are transient user units, so `stop` is a unit stop on each side.
 The peer falls back to Sunshine's `SUNSHINE_CLIENT_NAME`, which it exports to
 an app's prep commands, so a stream carries the client's microphone back to
 the host the way it carries the host's audio to the client. A peer that ssh
-cannot reach is skipped with a warning, so a client without one still streams.
+cannot reach (a tablet) gets a Roc receiver instead, and its own Roc sender
+app is started by hand; Roc's FEC copes with Wi-Fi loss that bare RTP does not.
 
 `start` makes the new source the default and `stop` puts the previous one
 back."""
@@ -29,6 +30,7 @@ from dotlib.cli import create_logger, run
 class VirtualAudio:
     DEFAULT_NAME = "VIRTUAL"
     DEFAULT_PORT = 46000
+    ROC_PORTS = (10001, 10002, 10003)
     SSH = ("ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5")
     # Both ends must agree on the format: the receiver takes no SDP, so it
     # cannot learn it from the stream.
@@ -63,6 +65,16 @@ context.modules = [
             f'node.description = "{peer} microphone" }} }} }}'
         )
 
+    def roc_receiver(self, peer: str) -> str:
+        return self.CONTEXT % (
+            f"{{ name = libpipewire-module-roc-source args = {{ "
+            f"local.ip = 0.0.0.0 fec.code = rs8m sess.latency.msec = 100 "
+            f"local.source.port = {self.ROC_PORTS[0]} local.repair.port = {self.ROC_PORTS[1]} "
+            f"local.control.port = {self.ROC_PORTS[2]} "
+            f'source.props = {{ media.class = "Audio/Source" node.name = "{self.unit}" '
+            f'node.description = "{peer} microphone" }} }} }}'
+        )
+
     def sender(self, destination: str, port: int) -> str:
         return self.CONTEXT % (
             f"{{ name = libpipewire-module-rtp-sink args = {{ "
@@ -92,17 +104,41 @@ context.modules = [
     def start(self, peer: str, port: int) -> None:
         # The address the peer sees this machine on is the one it can send to,
         # whichever interface or VPN the ssh connection took.
-        # A peer without ssh (a phone) has no microphone to offer; failing
-        # here would make Sunshine undo the whole prep chain, display included.
         try:
             destination = self.ssh(peer, 'echo "$SSH_CONNECTION"').split()[0]
         except subprocess.CalledProcessError:
-            self.log.warning("%s is not reachable over ssh, skipping microphone", peer)
+            self.log.info(
+                "%s is not reachable over ssh, receiving its microphone over Roc on ports %s",
+                peer,
+                ", ".join(map(str, self.ROC_PORTS)),
+            )
+            # Failing here would make Sunshine undo the whole prep chain,
+            # display included, so a missing microphone only warns.
+            try:
+                self.serve(self.roc_receiver(peer))
+                self.activate(None)
+            except (subprocess.CalledProcessError, click.ClickException) as error:
+                self.log.warning("no Roc microphone for %s: %s", peer, error)
             return
         self.log.info("receiving %s microphone on port %d", peer, port)
 
+        self.serve(self.receiver(peer, port))
+
+        self.log.info("sending from %s to %s:%d", peer, destination, port)
+        remote = f'"$XDG_RUNTIME_DIR"/{self.unit}.conf'
+        self.ssh(
+            peer,
+            f"cat > {remote} && "
+            f"{{ systemctl --user stop {self.unit} 2>/dev/null; "
+            f"systemd-run --user --unit={self.unit} --collect pipewire -c {remote}; }}",
+            input=self.sender(destination, port),
+        )
+
+        self.activate(peer)
+
+    def serve(self, config: str) -> None:
         self.stop_unit()
-        self._config.write_text(self.receiver(peer, port))
+        self._config.write_text(config)
         run(
             [
                 "systemd-run",
@@ -117,16 +153,7 @@ context.modules = [
             check=True,
         )
 
-        self.log.info("sending from %s to %s:%d", peer, destination, port)
-        remote = f'"$XDG_RUNTIME_DIR"/{self.unit}.conf'
-        self.ssh(
-            peer,
-            f"cat > {remote} && "
-            f"{{ systemctl --user stop {self.unit} 2>/dev/null; "
-            f"systemd-run --user --unit={self.unit} --collect pipewire -c {remote}; }}",
-            input=self.sender(destination, port),
-        )
-
+    def activate(self, peer: str | None) -> None:
         if not self._state.exists():
             self._state.write_text(
                 json.dumps({"peer": peer, "default_source": self.default_source()})
@@ -150,15 +177,16 @@ context.modules = [
         self._config.unlink(missing_ok=True)
 
         # A peer that already went away takes its sender with it; nothing to
-        # stop there is not a failure.
-        run(
-            [
-                *self.SSH,
-                state["peer"],
-                f'systemctl --user stop {self.unit}; rm -f "$XDG_RUNTIME_DIR"/{self.unit}.conf',
-            ],
-            log=self.log,
-        )
+        # stop there is not a failure. A Roc peer has no sender of ours to stop.
+        if state["peer"]:
+            run(
+                [
+                    *self.SSH,
+                    state["peer"],
+                    f'systemctl --user stop {self.unit}; rm -f "$XDG_RUNTIME_DIR"/{self.unit}.conf',
+                ],
+                log=self.log,
+            )
         self._state.unlink()
 
     # ── CLI ───────────────────────────────────────────────────────
