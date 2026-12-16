@@ -20,6 +20,7 @@ name are.
     ./install.py obs rootfs     only these
     ./install.py -n             diff everything, change nothing
     ./install.py --dirty        untracked files too, not just the index
+    ./install.py -v             also list what is up to date, and every command
 
 Two path groups get extra care, both declared by `rootfs/.install.json` rather
 than assumed here. `etc/sudoers.d` is validated with `visudo` before anything
@@ -90,6 +91,55 @@ FLOORS = (
 )
 
 log = logging.getLogger("install")
+
+
+class Style:
+    """ANSI styling, only when stderr is a terminal and NO_COLOR is unset."""
+
+    enabled = sys.stderr.isatty() and "NO_COLOR" not in os.environ
+
+    @classmethod
+    def wrap(cls, code: str, text: str) -> str:
+        return f"\033[{code}m{text}\033[0m" if cls.enabled else text
+
+    @classmethod
+    def bold(cls, text: str) -> str:
+        return cls.wrap("1", text)
+
+    @classmethod
+    def dim(cls, text: str) -> str:
+        return cls.wrap("2", text)
+
+    @classmethod
+    def green(cls, text: str) -> str:
+        return cls.wrap("32", text)
+
+    @classmethod
+    def yellow(cls, text: str) -> str:
+        return cls.wrap("33", text)
+
+    @classmethod
+    def red(cls, text: str) -> str:
+        return cls.wrap("31", text)
+
+
+class Formatter(logging.Formatter):
+    """Plain messages; warnings and errors named and coloured, debug dimmed."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        message = super().format(record)
+        if record.levelno >= logging.ERROR:
+            return Style.red(f"error: {message}")
+        if record.levelno >= logging.WARNING:
+            return Style.yellow(f"warning: {message}")
+        if record.levelno <= logging.DEBUG:
+            return Style.dim(message)
+        return message
+
+
+def section(title: str) -> None:
+    log.info("")
+    log.info("%s", Style.bold(title))
 
 
 def me() -> str:
@@ -207,12 +257,12 @@ class Change:
 
 def git(*args: str) -> str:
     cmd = ["git", "-C", str(REPO), *args]
-    log.info("spawn: %s", " ".join(cmd))
+    log.debug("spawn: %s", " ".join(cmd))
     done = subprocess.run(
         cmd, check=True, capture_output=True, text=True, timeout=SPAWN_TIMEOUT
     )
     if done.stderr.strip():
-        log.info("git stderr: %s", done.stderr.strip())
+        log.warning("git: %s", done.stderr.strip())
     return done.stdout
 
 
@@ -554,37 +604,31 @@ def inspect(entry: Entry) -> Change:
 
 
 def report(change: Change) -> None:
-    """Print every axis of one change, so nothing lands unexplained."""
+    """One changing file: where it lands, what happens to it, and the diff."""
     entry = change.entry
-    owner = entry.package.owner
-    log.info("%s", entry.dest)
-    log.info("    source   %s", entry.source)
+    log.info("  %s %s", Style.yellow("~"), entry.dest)
+    log.info("      %s", Style.dim(f"from {entry.source}"))
     rule = entry.rule
     if rule is not None:
-        detail = f"write {rule.write}"
+        detail = f"written {rule.write}"
         if rule.validate:
-            detail += f", validate {rule.validate}"
-        log.info("    rule     %s", detail)
+            detail += f", validated as {rule.validate}"
+        log.info("      %s", Style.dim(detail))
     if change.kind == "symlink":
-        log.info("    state    symlink -> %s  =>  regular file", change.link)
-        log.info("    mode     (symlink)  =>  %s", entry.mode)
-        log.info("    owner    (symlink)  =>  %s", owner)
-    elif change.kind == "missing":
-        log.info("    state    absent  =>  regular file")
-        log.info("    mode     -  =>  %s", entry.mode)
-        log.info("    owner    -  =>  %s", owner)
-    else:
-        marker = "" if change.mode == entry.mode else "   CHANGES"
-        log.info("    mode     %s  =>  %s%s", change.mode, entry.mode, marker)
-        marker = "" if change.owner == owner else "   CHANGES"
-        log.info("    owner    %s  =>  %s%s", change.owner, owner, marker)
-    log.info(
-        "    content  %s", "differs, diff below" if change.content else "identical"
-    )
-    for verdict in change.decisions or ["nothing to change"]:
-        log.info("    DECISION %s", verdict)
+        log.debug("      was a symlink to %s", change.link)
+    for decision in change.decisions:
+        log.info("      %s", decision)
     if change.content:
-        sys.stderr.write(change.content)
+        for line in change.content.splitlines():
+            if line.startswith(("+++", "---")):
+                line = Style.dim(line)
+            elif line.startswith("+"):
+                line = Style.green(line)
+            elif line.startswith("-"):
+                line = Style.red(line)
+            elif line.startswith("@@"):
+                line = Style.dim(line)
+            log.info("        %s", line)
 
 
 @dataclass
@@ -635,32 +679,34 @@ def directories(changes: list[Change]) -> list[Directory]:
 
 
 def report_directories(dirs: list[Directory]) -> None:
+    """Only directories that change are worth reading; the rest go to -v."""
+    altered = [d for d in dirs if d.changes]
+    if altered:
+        section(f"Directories ({len(altered)} of {len(dirs)} change)")
     for entry in dirs:
-        wanted = entry.package.dir_mode
-        log.info("    %s", entry.path)
-        if not entry.exists:
-            log.info("        state    absent  =>  created")
-            log.info("        mode     -  =>  %s", wanted)
-            log.info("        owner    -  =>  %s", entry.package.owner)
+        if entry.changes:
+            log.info("  %s %s", Style.yellow("~"), entry.path)
+            for decision in entry.decisions:
+                log.info("      %s", decision)
         else:
-            marker = "   CHANGES" if entry.mode != wanted else ""
-            log.info("        state    exists")
-            log.info("        mode     %s  =>  %s%s", entry.mode, wanted, marker)
-            log.info("        owner    %s (left alone)", entry.owner)
-        for verdict in entry.decisions or ["nothing to change"]:
-            log.info("        DECISION %s", verdict)
+            log.debug(
+                "  %s (mode %s, owner %s left alone)",
+                entry.path,
+                entry.mode,
+                entry.owner,
+            )
 
 
 def check_sudoers(entry: Entry) -> str | None:
     """Syntax-check one candidate sudoers snippet. None means it is fine."""
     source = REPO / entry.source
     cmd = ["visudo", "-c", "-f", str(source)]
-    log.info("spawn: %s", " ".join(cmd))
+    log.debug("spawn: %s", " ".join(cmd))
     done = subprocess.run(
         cmd, check=False, capture_output=True, text=True, timeout=SPAWN_TIMEOUT
     )
     if done.returncode == 0:
-        log.info("    sudoers syntax ok: %s", entry.source)
+        log.info("  sudoers syntax ok: %s", entry.source)
         return None
     # visudo reports the offending line on stderr, the summary on stdout
     detail = (done.stderr.strip() or done.stdout.strip()).replace("\n", "; ")
@@ -679,12 +725,12 @@ def gate_sudoers(packages: list[Package]) -> bool:
     cmd = ["visudo", "-c"]
     if any(package.sudo for package in packages):
         cmd = ["sudo", *cmd]
-    log.info("spawn: %s", " ".join(cmd))
+    log.debug("spawn: %s", " ".join(cmd))
     done = subprocess.run(
         cmd, check=False, capture_output=True, text=True, timeout=SPAWN_TIMEOUT
     )
     for line in done.stdout.splitlines():
-        log.info("    %s", line)
+        log.info("  %s", line)
     return done.returncode == 0
 
 
@@ -739,13 +785,10 @@ def run_post(packages: list[Package], *, dry_run: bool) -> None:
     wanted = post_commands(packages)
     if not wanted:
         return
-    log.info("%s", "-" * 60)
-    log.info("post-install")
+    section("Afterwards" + (" (would run)" if dry_run else ""))
     for cmd, asked in wanted.items():
-        log.info("    asked for by %s", ", ".join(asked))
-        if dry_run:
-            log.info("    would run: %s", " ".join(cmd))
-        else:
+        log.info("  %s  %s", " ".join(cmd), Style.dim(f"({', '.join(asked)})"))
+        if not dry_run:
             run(list(cmd))
 
 
@@ -785,7 +828,7 @@ def install_file(entry: Entry) -> str:
 
 
 def run(cmd: list[str], *, dry_run: bool = False) -> None:
-    log.info("spawn: %s", " ".join(cmd))
+    log.debug("spawn: %s", " ".join(cmd))
     if dry_run:
         return
     subprocess.run(
@@ -803,75 +846,68 @@ def install(args: argparse.Namespace) -> int:
         return 1
 
     packages = [load(name) for name in names]
+    log.info(
+        "%s",
+        Style.bold("install") + ("" if not args.dry_run else Style.dim(" (dry run)")),
+    )
+    targets: dict[str, list[str]] = {}
     for package in packages:
-        log.info(
-            "%s -> %s (owner %s%s)",
-            package.name,
-            package.target,
-            package.owner,
-            ", sudo" if package.sudo else "",
+        where = f"{package.target} as {package.owner}" + (
+            " via sudo" if package.sudo else ""
         )
-
+        targets.setdefault(where, []).append(package.name)
+    for where, names_there in targets.items():
+        log.info("  %s %s %s", ", ".join(names_there), Style.dim("->"), where)
     if args.dirty:
-        log.info("dirty: untracked files included, gitignored paths still not")
+        log.info("  untracked files included, gitignored paths still not")
 
     changes = [inspect(e) for p in packages for e in manifest(p, dirty=args.dirty)]
     pending = [c for c in changes if c.needed]
-    log.info(
-        "%d of %d managed file(s) need work; %d already correct",
-        len(pending),
-        len(changes),
-        len(changes) - len(pending),
-    )
     settled = [c for c in changes if not c.needed]
-    if settled:
-        log.info("%s", "-" * 60)
-        log.info("already correct")
-        for change in settled:
-            log.info(
-                "    %s (mode %s, owner %s)",
-                change.entry.dest,
-                change.mode,
-                change.owner,
-            )
 
-    if not pending:
-        run_post(packages, dry_run=args.dry_run)
-        return 0
-
-    dirs = directories(pending)
-    altered = [d for d in dirs if d.changes]
-    log.info("%d destination directories, %d of which change", len(dirs), len(altered))
-    log.info("%s", "-" * 60)
-    log.info("directories")
-    report_directories(dirs)
-
-    log.info("%s", "-" * 60)
-    log.info("files")
+    section("Files")
+    counts = Style.dim(f"{len(settled)} up to date")
+    if pending:
+        counts += ", " + Style.yellow(f"{len(pending)} to change")
+    log.info("  %d files: %s", len(changes), counts)
+    for change in settled:
+        log.debug(
+            "  %s (mode %s, owner %s)", change.entry.dest, change.mode, change.owner
+        )
     for change in pending:
         report(change)
 
-    log.info("%s", "-" * 60)
-    log.info("preflight")
+    if not pending:
+        run_post(packages, dry_run=args.dry_run)
+        log.info("")
+        log.info("%s", Style.green("Everything is up to date."))
+        return 0
+
+    report_directories(directories(pending))
+
+    section("Checks")
     problems = preflight(pending)
     for problem in problems:
         log.error("%s", problem)
     if problems:
         log.error("refusing to install anything; nothing was changed")
         return 1
-    log.info("    all candidates validated")
+    log.info("  every candidate passed")
 
     if args.dry_run:
-        log.info("%s", "-" * 60)
-        log.info("dry run: nothing was changed")
         run_post(packages, dry_run=True)
+        log.info("")
+        log.info(
+            "%s Re-run without -n to apply.",
+            Style.yellow(f"Dry run: {len(pending)} file(s) would change."),
+        )
         return 0
 
     stamp = datetime.now(UTC)
     backup = BACKUPS / stamp.strftime("%Y%m%d-%H%M%S")
-    log.info("%s", "-" * 60)
-    log.info("backing up every replaced file under %s", backup)
-    log.info("(said before the first write, so a mid-run failure still names it)")
+    # Named before the first write, so a mid-run failure still says where.
+    section("Backup")
+    log.info("  %s", backup)
 
     # Back everything up BEFORE installing anything, so a file that cannot be
     # read aborts the run with the system untouched. Interleaving the two would
@@ -889,7 +925,7 @@ def install(args: argparse.Namespace) -> int:
         saved.parent.mkdir(parents=True, exist_ok=True)
         saved.write_bytes(read_strict(entry.dest))
         saved_entries.append(record(change, entry.source))
-        log.info("backed up %s to %s", entry.dest, saved)
+        log.debug("  backed up %s to %s", entry.dest, saved)
 
     notes = backup / MANIFEST
     notes.parent.mkdir(parents=True, exist_ok=True)
@@ -906,10 +942,9 @@ def install(args: argparse.Namespace) -> int:
         )
         + "\n"
     )
-    log.info("%s", "-" * 60)
-    log.info("every replaced file is backed up; wrote %s", notes)
-    log.info("installing")
+    log.info("  %d file(s) saved, manifest %s", len(saved_entries), notes.name)
 
+    section("Installing")
     gated: dict[str, list[Package]] = {}
     for change in pending:
         entry = change.entry
@@ -920,29 +955,28 @@ def install(args: argparse.Namespace) -> int:
             if entry.package not in gated[rule.validate]:
                 gated[rule.validate].append(entry.package)
         log.info(
-            "installed %s%s", entry.dest, "" if write == "install" else f" ({write})"
+            "  %s %s%s",
+            Style.green("+"),
+            entry.dest,
+            "" if write == "install" else Style.dim(f" ({write})"),
         )
 
     for strategy, contributors in gated.items():
-        log.info("%s", "-" * 60)
-        log.info(
-            "verifying %s as installed (%s)",
-            strategy,
-            ", ".join(p.name for p in contributors),
-        )
+        section(f"Verifying {strategy} as installed")
+        log.info("  %s", Style.dim(", ".join(p.name for p in contributors)))
         if not GATES[strategy](contributors):
             log.error("%s is NOT valid; restore from %s now", strategy, backup)
             return 1
 
     run_post(packages, dry_run=False)
 
-    log.info("%s", "-" * 60)
-    log.info("replaced files backed up under %s", backup)
-    log.info("what each path was before is in %s", notes)
-    log.info("restore one: read its entry there, then")
-    log.info("  cp %s/<saved> <dest>", backup)
-    log.info("  chmod <previous.mode> <dest> && chown <previous.owner> <dest>")
-    log.info("  (prefix both with sudo for a package that declares it)")
+    log.info("")
+    log.info("%s", Style.green(f"Installed {len(pending)} file(s)."))
+    log.info("  replaced files are in %s, what each was in %s", backup, notes.name)
+    log.info("  restore one with its manifest entry:")
+    log.info("    cp %s/<saved> <dest>", backup)
+    log.info("    chmod <previous.mode> <dest> && chown <previous.owner> <dest>")
+    log.info("    (both with sudo for a package that declares it)")
     return 0
 
 
@@ -964,11 +998,17 @@ def main() -> int:
         action="store_true",
         help="Install untracked files too. Gitignored paths stay out.",
     )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Also list files already up to date, and every command run.",
+    )
     args = parser.parse_args()
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(Formatter("%(message)s"))
     logging.basicConfig(
-        level=logging.INFO,
-        format="%(levelname)s: %(message)s",
-        stream=sys.stderr,
+        level=logging.DEBUG if args.verbose else logging.INFO, handlers=[handler]
     )
 
     return install(args)
