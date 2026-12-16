@@ -361,6 +361,9 @@ class Migration:
 
     name = ""
     title = ""
+    # Changes nothing and only prints advice: shown last, after the summary of
+    # the migrations that do change something, rather than as a row in it.
+    advisory = False
 
     def __init__(self, ctx: Context) -> None:
         self.ctx = ctx
@@ -644,7 +647,8 @@ class PackageLists(Migration):
     Report only: package changes are never applied here."""
 
     name = "packages"
-    title = "Packages against the pacman lists"
+    title = "Packages"
+    advisory = True
     lists = REPO / "pacman/.config/pacman"
     # A list counts as this machine's once more than this share of it is
     # installed, so the GPU and gaming lists apply only where they were adopted.
@@ -685,7 +689,7 @@ class PackageLists(Migration):
             self.note(f"run: yay -Rns {' '.join(remove)}")
             self.ctx.manual += 1
         if not install and not remove:
-            self.settled("packages match the lists")
+            self.note("[green]every adopted list is complete[/]")
         self.note(
             f"[dim]adopted: {', '.join(adopted)}; not adopted: {', '.join(skipped)}[/]"
         )
@@ -750,15 +754,21 @@ class Migrate:
                     with console.status(f"Checking: {escape(step.title)}"):
                         step.migrate()
             finally:
-                changes += step.report()
+                if not step.advisory:
+                    changes += step.report()
 
-        console.print()
-        table = Table(show_header=True, header_style="bold", box=None)
-        table.add_column("migration", style="bold")
-        table.add_column("result")
+        changing = [step for step in steps if not step.advisory]
+        if changing:
+            console.print()
+            table = Table(show_header=True, header_style="bold", box=None)
+            table.add_column("migration", style="bold")
+            table.add_column("result")
+            for step in changing:
+                table.add_row(step.name, step.summary)
+            console.print(table)
         for step in steps:
-            table.add_row(step.name, step.summary)
-        console.print(table)
+            if step.advisory:
+                step.report()
 
         manual = (
             f"; {ctx.manual} package command(s) above to run by hand"
