@@ -404,12 +404,40 @@ class GeoclueRename(Migration):
 
 
 class RetiredUnits(Migration):
-    """waybar@sway and hyprwhspr: their packages are gone, but .wants lives
-    outside the package so the enablement survived. tailscale-systray moved
-    into hyprland's autostart list, so leaving it enabled means two mechanisms
-    start the same unit. hyprpilot was removed."""
+    """Enablement links of units that no longer ship. They live in .wants and
+    .requires directories outside any package, so they outlive the unit."""
 
-    name = "retired-units"
+    units: tuple[str, ...] = ()
+    root = USER_UNITS
+    privileged = False
+
+    def migrate(self) -> None:
+        # NOTE: `systemctl disable` on a unit whose file is a symlink ("linked"
+        # state) removes the unit file too, not just the enablement, and on a
+        # unit whose file is already gone it may refuse. Only the links are
+        # wanted here, so remove those directly instead.
+        for unit in self.units:
+            links = [
+                Path(root) / unit
+                for root, dirs, files in os.walk(self.root)
+                if root.endswith((".wants", ".requires")) and unit in (*dirs, *files)
+            ]
+            if not links:
+                self.settled(f"not enabled: {unit}")
+            for link in links:
+                self.change(
+                    f"remove enablement {link}",
+                    ["rm", "-f", "--", str(link)],
+                    privileged=self.privileged,
+                )
+
+
+class RetiredUserUnits(RetiredUnits):
+    """waybar@sway and hyprwhspr: their packages are gone. tailscale-systray
+    moved into hyprland's autostart list, so leaving it enabled means two
+    mechanisms start the same unit. hyprpilot was removed."""
+
+    name = "retired-user-units"
     title = "Enablement of retired user units"
     units = (
         "waybar@sway.service",
@@ -418,21 +446,15 @@ class RetiredUnits(Migration):
         "hyprpilot.service",
     )
 
-    def migrate(self) -> None:
-        # NOTE: `systemctl --user disable` on a unit whose file is a stow
-        # symlink ("linked" state) removes the unit file too, not just the
-        # .wants link. Only the .wants link is wanted here, so remove that
-        # directly instead.
-        for unit in self.units:
-            links = [
-                Path(root) / unit
-                for root, dirs, files in os.walk(USER_UNITS)
-                if root.endswith(".wants") and unit in (*dirs, *files)
-            ]
-            if not links:
-                self.settled(f"not enabled: {unit}")
-            for link in links:
-                self.change(f"remove enablement {link}", ["rm", "-f", "--", str(link)])
+
+class RetiredSystemUnits(RetiredUnits):
+    """System units install.py placed under /etc/systemd/system that no longer
+    ship. Their unit files are removed through SystemLeftovers."""
+
+    name = "retired-system-units"
+    title = "Enablement of retired system units (sudo)"
+    root = Path("/etc/systemd/system")
+    privileged = True
 
 
 class Networkd(Migration):
@@ -554,7 +576,8 @@ MIGRATIONS: tuple[type[Migration], ...] = (
     RetiredLinks,
     SystemLeftovers,
     GeoclueRename,
-    RetiredUnits,
+    RetiredUserUnits,
+    RetiredSystemUnits,
     Networkd,
     PackageLists,
 )
@@ -578,7 +601,7 @@ class Cleanup:
         by_name = {migration.name: migration for migration in MIGRATIONS}
         if listing:
             for migration in MIGRATIONS:
-                console.print(f"{migration.name:<15} {migration.title}")
+                console.print(f"{migration.name:<22} {migration.title}")
             return
         unknown = [name for name in migrations if name not in by_name]
         if unknown:

@@ -88,7 +88,9 @@ automatically dead; see `.docs/kitty/`.
   - a stowed file removed or renamed: a `stale(...)` entry in
     `RetiredLinks.entries`
   - a file `install.py` copied under `/`: an entry in `SystemLeftovers.entries`
-  - a user unit that no longer ships: its name in `RetiredUnits.units`
+  - a unit that no longer ships: its name in `RetiredUserUnits.units`, or
+    `RetiredSystemUnits.units` for one `install.py` placed under
+    `/etc/systemd/system` (its file also goes in `SystemLeftovers.entries`)
   - a package dropped from every `pacman/*.txt` list: a line in `removed.log`.
     Moving a package between lists is not a removal.
 
