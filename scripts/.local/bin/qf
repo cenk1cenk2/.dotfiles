@@ -17,7 +17,6 @@ import click
 from click.shell_completion import get_completion_class
 from dotlib.cli import create_logger
 from rich.console import Console
-from rich.prompt import Confirm
 from rich.table import Table
 from rich.text import Text
 
@@ -103,7 +102,7 @@ class Queue:
             "--layout=reverse",
             "--header-lines=1",
             "--prompt=Queue > ",
-            "--header=Enter follow | Ctrl-L log | Ctrl-F refresh | Ctrl-P pause | Ctrl-S start\nCtrl-R restart | Ctrl-K kill | Ctrl-Q remove | Ctrl-X clean | Ctrl-/ preview",
+            "--header=Enter follow | Ctrl-L log | Ctrl-F refresh | Ctrl-P pause | Ctrl-S start\nCtrl-R restart | Ctrl-K kill | Ctrl-Q remove | Ctrl-X clean all finished | Ctrl-/ preview",
             "--expect=" + ",".join(key for key in Queue.ACTIONS if key),
             "--preview=pueue log --full {1}",
             "--preview-window=down,60%,wrap,follow",
@@ -147,13 +146,7 @@ class Queue:
             if action == "reload":
                 continue
             if action == "clean":
-                if not Confirm.ask("Clean all finished tasks?", default=False):
-                    continue
                 ids = []
-            elif action in {"kill", "remove", "restart"} and not Confirm.ask(
-                f"{action.title()} tasks {', '.join(ids)}?", default=False
-            ):
-                continue
             if action == "follow" and len(ids) != 1:
                 console.print("[yellow]Select one task to follow.[/]")
                 continue

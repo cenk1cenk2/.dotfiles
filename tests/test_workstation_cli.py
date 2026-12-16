@@ -235,16 +235,23 @@ class QueueTest(unittest.TestCase):
         ):
             self.assertEqual(Queue.choose(tasks), ("ctrl-p", ["123"]))
 
-    def test_declined_clean_does_not_run(self) -> None:
-        with (
-            patch.object(Queue, "tasks", side_effect=[{"1": {}}, {}]),
-            patch.object(Queue, "choose", return_value=("ctrl-x", ["1"])),
-            patch("rich.prompt.Confirm.ask", return_value=False),
-            patch("subprocess.run") as run,
-        ):
-            result = CliRunner().invoke(Queue.cli)
-            self.assertEqual(result.exit_code, 0, result.output)
-            run.assert_not_called()
+    def test_bindings_run_directly_and_only_clean_ignores_selection(self) -> None:
+        for key, args in {
+            "ctrl-r": ["restart", "-ik", "1", "2"],
+            "ctrl-k": ["kill", "1", "2"],
+            "ctrl-q": ["remove", "1", "2"],
+            "ctrl-x": ["clean"],
+        }.items():
+            with (
+                self.subTest(key=key),
+                patch.object(Queue, "tasks", side_effect=[{"1": {}, "2": {}}, {}]),
+                patch.object(Queue, "choose", return_value=(key, ["1", "2"])),
+                patch("subprocess.run", return_value=Mock(returncode=0)) as run,
+            ):
+                result = CliRunner().invoke(Queue.cli)
+                self.assertEqual(result.exit_code, 0, result.output)
+                run.assert_called_once()
+                self.assertEqual(run.call_args.args[0], ["pueue", *args])
 
 
 class ArgoCoreTest(unittest.TestCase):
