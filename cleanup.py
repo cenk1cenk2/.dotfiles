@@ -373,7 +373,10 @@ class GeoclueRename(Migration):
                 self.settled(f"not installed: {unit}")
             elif not (targets := self.targets(unit)):
                 self.settled(f"not enabled: {unit}")
-            elif any(t.is_relative_to(repo) for t in targets for repo in REPOS):
+            elif any(
+                not t.exists() or any(t.is_relative_to(repo) for repo in REPOS)
+                for t in targets
+            ):
                 self.change(
                     f"re-enable {unit}",
                     ["systemctl", "reenable", unit],

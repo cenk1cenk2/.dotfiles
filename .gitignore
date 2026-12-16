@@ -18,3 +18,4 @@ opendeck/.config/opendeck/plugins/*
 # deck is showing right now. Pure live state, rewritten on every profile
 # switch; the profiles themselves are one directory deeper and are tracked.
 opendeck/.config/opendeck/profiles/*.json
+.venv/
