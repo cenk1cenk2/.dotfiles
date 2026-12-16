@@ -120,6 +120,9 @@ end
 -- Workspace navigation
 hl.bind(("%s + CTRL + right"):format(d.mod), hl.dsp.focus({ workspace = "m+1" }))
 hl.bind(("%s + CTRL + left"):format(d.mod), hl.dsp.focus({ workspace = "m-1" }))
+-- Android reserves mod + CTRL + arrows, so these stand in for them when streaming from a tablet over Moonlight.
+hl.bind(("%s + Page_Down"):format(d.mod), hl.dsp.focus({ workspace = "m+1" }))
+hl.bind(("%s + Page_Up"):format(d.mod), hl.dsp.focus({ workspace = "m-1" }))
 
 -- New workspace: lowest unused ID across the session.
 local function first_empty_workspace()
