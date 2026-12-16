@@ -1,0 +1,34 @@
+target = "/"
+owner = "root:root"
+sudo = true
+post = [
+  ["systemctl", "daemon-reload"],
+  ["systemd-hwdb", "update"],
+  ["udevadm", "control", "--reload"],
+  ["sysctl", "--system"],
+  [
+    "sh",
+    "-c",
+    "systemctl disable --quiet nvidia-persistenced.service nvidia-powerd.service 2>/dev/null || true",
+  ],
+  # docker.service waits for network-online.target and with it holds up the
+  # desktop; the socket starts the daemon on first use instead.
+  [
+    "sh",
+    "-c",
+    "systemctl cat docker.socket >/dev/null 2>&1 || exit 0; systemctl disable --quiet docker.service && systemctl enable --quiet docker.socket",
+  ],
+]
+
+[modes]
+# sudo refuses a snippet with wider permissions, and git records only the
+# executable bit.
+"etc/sudoers.d/clamav" = "0440"
+
+[[rules]]
+paths = ["etc/pam.d/"]
+write = "atomic"
+
+[[rules]]
+paths = ["etc/sudoers.d/"]
+validate = "sudoers"

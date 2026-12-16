@@ -11,19 +11,19 @@ at module load, and the geoclue units run before /home is mounted. `obs`
 targets `~` but saves its config by writing a temp file and renaming it over
 the target, which replaces a symlink with a real file on the first save.
 
-A package opts in by carrying a `.install.json` at its root. That file, not
+A package opts in by carrying a `.install.toml` at its root. That file, not
 this script, says where the package lands, who owns it, whether writing needs
 sudo, which paths need special handling, and what to run afterwards. Nothing
 about a specific package is hardcoded here -- only the strategies those rules
 name are.
 
-    ./install.py                every package that has a .install.json
+    ./install.py                every package that has a .install.toml
     ./install.py obs rootfs     only these
     ./install.py -n             diff everything, change nothing
     ./install.py --dirty        untracked files too, not just the index
     ./install.py -v             also list what is up to date, and every command
 
-Two path groups get extra care, both declared by `rootfs/.install.json` rather
+Two path groups get extra care, both declared by `rootfs/.install.toml` rather
 than assumed here. `etc/sudoers.d` is validated with `visudo` before anything
 is written and again after (`validate: sudoers`), and `etc/pam.d` is placed by
 an atomic rename rather than `install` (`write: atomic`), because a
@@ -39,8 +39,10 @@ import difflib
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
+import tomllib
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -57,11 +59,14 @@ from rich.text import Text
 
 REPO = Path(__file__).resolve().parent
 BACKUPS = Path(os.path.expanduser("~/.local/state/dotfiles/install"))
-CONFIG = ".install.json"
+CONFIG = ".install.toml"
+# What `stat` prints, so a declared mode compares equal to the live one: "440"
+# would install fine and then read as changed on every run.
+MODE = re.compile(r"0[0-7]{3}")
 MANIFEST = "manifest.json"
 SPAWN_TIMEOUT = 300
 
-# Every key `.install.json` may carry. Unknown keys are rejected rather than
+# Every key `.install.toml` may carry. Unknown keys are rejected rather than
 # ignored: this file decides whether a sudoers snippet gets validated, and a
 # silently-dropped typo is exactly the failure that would not be noticed.
 KEYS = frozenset(
@@ -123,7 +128,7 @@ class Rule:
 
 @dataclass(frozen=True)
 class Package:
-    """One `.install.json` -- everything this script knows about a package."""
+    """One `.install.toml` -- everything this script knows about a package."""
 
     name: str
     target: Path
@@ -262,7 +267,7 @@ def strings(name: str, key: str, value: list) -> tuple[str, ...]:
 def rule_of(name: str, raw: object) -> Rule:
     """One `rules` entry, rejecting anything this script cannot honour."""
     if not isinstance(raw, dict):
-        raise SystemExit(f"{name}/{CONFIG}: every rule must be an object")
+        raise SystemExit(f"{name}/{CONFIG}: every rule must be a table")
     unknown = sorted(set(raw) - RULE_KEYS)
     if unknown:
         raise SystemExit(f"{name}/{CONFIG}: unknown rule key(s) {', '.join(unknown)}")
@@ -292,19 +297,17 @@ def rule_of(name: str, raw: object) -> Rule:
 
 
 def load(name: str) -> Package:
-    """Read one package's `.install.json`, or fail with what is wrong with it."""
+    """Read one package's `.install.toml`, or fail with what is wrong with it."""
     path = REPO / name / CONFIG
     try:
-        raw = json.loads(path.read_text())
+        raw = tomllib.loads(path.read_text())
     except FileNotFoundError:
         raise SystemExit(
             f"{name}: no {CONFIG}, so this script does not install it"
         ) from None
-    except json.JSONDecodeError as err:
+    except tomllib.TOMLDecodeError as err:
         raise SystemExit(f"{name}/{CONFIG}: {err}") from None
 
-    if not isinstance(raw, dict):
-        raise SystemExit(f"{name}/{CONFIG}: must be an object")
     unknown = sorted(set(raw) - KEYS)
     if unknown:
         raise SystemExit(f"{name}/{CONFIG}: unknown key(s) {', '.join(unknown)}")
@@ -319,11 +322,17 @@ def load(name: str) -> Package:
 
     modes = typed(name, raw, "modes", dict, {})
     for key, value in modes.items():
-        if not isinstance(key, str) or not isinstance(value, str):
+        if not isinstance(value, str) or not MODE.fullmatch(value):
             raise SystemExit(
-                f"{name}/{CONFIG}: modes maps a path string to a mode string, "
-                f"got {key!r}: {value!r}"
+                f"{name}/{CONFIG}: modes maps a path to a four-digit octal "
+                f"string like '0644', got {key!r}: {value!r}"
             )
+    dir_mode = typed(name, raw, "dir_mode", str, "0755")
+    if not MODE.fullmatch(dir_mode):
+        raise SystemExit(
+            f"{name}/{CONFIG}: dir_mode must be a four-digit octal string "
+            f"like '0755', got {dir_mode!r}"
+        )
 
     post = []
     for cmd in typed(name, raw, "post", list, []):
@@ -339,7 +348,7 @@ def load(name: str) -> Package:
         target=Path(os.path.expanduser(typed(name, raw, "target", str, "~"))),
         owner=owner,
         sudo=sudo,
-        dir_mode=typed(name, raw, "dir_mode", str, "0755"),
+        dir_mode=dir_mode,
         modes=dict(modes),
         ignore=strings(name, "ignore", typed(name, raw, "ignore", list, [])),
         rules=tuple(
@@ -350,7 +359,7 @@ def load(name: str) -> Package:
 
 
 def installable() -> list[str]:
-    """Every package carrying a `.install.json`, in repo order."""
+    """Every package carrying a `.install.toml`, in repo order."""
     return sorted(
         path.parent.name for path in REPO.glob(f"*/{CONFIG}") if path.parent.is_dir()
     )

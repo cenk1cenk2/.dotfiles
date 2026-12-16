@@ -53,7 +53,7 @@ automatically dead; see `.docs/kitty/`.
 ## `install.py` and `cleanup.py`
 
 - **`install.py` copies the packages stow cannot symlink**, driven by a
-  `.install.json` at each package root; no package is named in the script.
+  `.install.toml` at each package root; no package is named in the script.
   `rootfs` and `rootfs-geoclue` target `/` as `root:root` with sudo, `obs` and
   `opendeck` target `~` as the invoking user. Copied files are real files, so no
   edit is live on save — `task deploy:linux:system` covers the system packages,
@@ -117,8 +117,9 @@ automatically dead; see `.docs/kitty/`.
     `install` directly. `install` is unlink-then-create, and `/etc/pam.d/other`
     is `pam_deny` on all four stanzas, so a crash between the two would deny
     every login until repaired by hand.
-- **A `.install.json` path matching no file is an error**, not a silent
-  no-op, and so is an unknown key or strategy name. The mistake this catches is
+- **A `.install.toml` path matching no file is an error**, not a silent
+  no-op, and so is an unknown key or strategy name, or a mode that is not a
+  four-digit octal string like `0440`. The mistake this catches is
   the package-prefixed spelling (`rootfs/etc/sudoers.d/clamav` instead of
   `etc/sudoers.d/clamav`), which would install that file 0644 and skip its
   validation without a word. A package that declares `sudo` owns its files
