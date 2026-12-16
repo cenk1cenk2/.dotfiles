@@ -64,6 +64,7 @@ from pydantic import (
 )
 from rich.console import Console
 from rich.markup import escape
+from rich.table import Table
 from rich.text import Text
 
 REPO = Path(__file__).resolve().parent
@@ -139,7 +140,13 @@ console = Console(stderr=True, highlight=False, soft_wrap=True)
 
 def section(title: str) -> None:
     console.print()
-    console.print(f"[bold]{title}[/]")
+    console.rule(f"[bold yellow]{escape(title)}[/]")
+
+
+def outcome(colour: str, text: str) -> None:
+    """The closing rule: green done, yellow pending, red failed."""
+    console.print()
+    console.rule(f"[bold {colour}]{escape(text)}[/]")
 
 
 def me() -> str:
@@ -743,7 +750,7 @@ class SudoersValidator:
             cmd, check=False, capture_output=True, text=True, timeout=SPAWN_TIMEOUT
         )
         if done.returncode == 0:
-            console.print(f"  sudoers syntax ok: {escape(entry.source)}")
+            console.print(f"sudoers syntax: [green]ok[/] {escape(entry.source)}")
             return None
         # visudo reports the offending line on stderr, the summary on stdout
         detail = (done.stderr.strip() or done.stdout.strip()).replace("\n", "; ")
@@ -830,7 +837,16 @@ def run_post(packages: list[Package], *, dry_run: bool) -> None:
         return
     section("Afterwards" + (" (would run)" if dry_run else ""))
     for cmd, asked in wanted.items():
-        console.print(f"  {escape(' '.join(cmd.argv))}  [dim]({', '.join(asked)})[/]")
+        hidden = [
+            name
+            for name, output in (("stdout", cmd.stdout), ("stderr", cmd.stderr))
+            if output is Output.HIDE
+        ]
+        quiet = f" [dim]· {', '.join(hidden)} hidden[/]" if hidden else ""
+        console.print(
+            f"[yellow]$[/] {escape(' '.join(cmd.argv))}"
+            f"  [dim]({', '.join(asked)})[/]{quiet}"
+        )
         if not dry_run:
             run(list(cmd.argv), stdout=cmd.stdout, stderr=cmd.stderr)
 
@@ -921,27 +937,33 @@ def install(packages_named: tuple[str, ...], *, dry_run: bool, dirty: bool) -> i
         return 1
 
     packages = [load(name) for name in names]
-    console.print("[bold]install[/]" + ("[dim] (dry run)[/]" if dry_run else ""))
-    targets: dict[str, list[str]] = {}
+    section("install" + (" (dry run)" if dry_run else ""))
+    table = Table(show_header=True, header_style="bold", box=None)
+    table.add_column("package", style="bold")
+    table.add_column("target", style="yellow")
+    table.add_column("owner")
+    table.add_column("sudo", justify="center")
     for package in packages:
-        where = f"{package.target} as {package.owner}" + (
-            " via sudo" if package.sudo else ""
+        table.add_row(
+            package.name,
+            escape(str(package.target)),
+            package.owner,
+            "[red]yes[/]" if package.sudo else "[dim]no[/]",
         )
-        targets.setdefault(where, []).append(package.name)
-    for where, names_there in targets.items():
-        console.print(f"  {', '.join(names_there)} [dim]->[/] {escape(where)}")
+    console.print(table)
     if dirty:
-        console.print("  untracked files included, gitignored paths still not")
+        console.print("[yellow]untracked files included[/], gitignored paths still not")
 
-    changes = [inspect(e) for p in packages for e in manifest(p, dirty=dirty)]
+    with console.status("Comparing files with the repo..."):
+        changes = [inspect(e) for p in packages for e in manifest(p, dirty=dirty)]
     pending = [c for c in changes if c.needed]
     settled = [c for c in changes if not c.needed]
 
     section("Files")
-    counts = f"[dim]{len(settled)} up to date[/]"
+    counts = f"[bold]{len(changes)}[/] files · [green]{len(settled)} up to date[/]"
     if pending:
-        counts += f", [yellow]{len(pending)} to change[/]"
-    console.print(f"  {len(changes)} files: {counts}")
+        counts += f" · [yellow]{len(pending)} to change[/]"
+    console.print(counts)
     for change in settled:
         log.debug(
             "  %s (mode %s, owner %s)", change.entry.dest, change.mode, change.owner
@@ -951,8 +973,7 @@ def install(packages_named: tuple[str, ...], *, dry_run: bool, dirty: bool) -> i
 
     if not pending:
         run_post(packages, dry_run=dry_run)
-        console.print()
-        console.print("[green]Everything is up to date.[/]")
+        outcome("green", "Everything is up to date")
         return 0
 
     report_directories(directories(pending))
@@ -963,15 +984,15 @@ def install(packages_named: tuple[str, ...], *, dry_run: bool, dirty: bool) -> i
         log.error("%s", problem)
     if problems:
         log.error("refusing to install anything; nothing was changed")
+        outcome("red", "Nothing installed: a check failed")
         return 1
-    console.print("  every candidate passed")
+    console.print("checks: [green]every candidate passed[/]")
 
     if dry_run:
         run_post(packages, dry_run=True)
-        console.print()
-        console.print(
-            f"[yellow]Dry run: {len(pending)} file(s) would change.[/]"
-            " Re-run without -n to apply."
+        outcome(
+            "yellow",
+            f"Dry run: {len(pending)} file(s) would change, re-run without -n",
         )
         return 0
 
@@ -979,7 +1000,7 @@ def install(packages_named: tuple[str, ...], *, dry_run: bool, dirty: bool) -> i
     backup = BACKUPS / stamp.strftime("%Y%m%d-%H%M%S")
     # Named before the first write, so a mid-run failure still says where.
     section("Backup")
-    console.print(f"  {escape(str(backup))}")
+    console.print(f"backup:   [yellow]{escape(str(backup))}[/]")
 
     # Back everything up BEFORE installing anything, so a file that cannot be
     # read aborts the run with the system untouched. Interleaving the two would
@@ -1014,7 +1035,8 @@ def install(packages_named: tuple[str, ...], *, dry_run: bool, dirty: bool) -> i
         )
         + "\n"
     )
-    console.print(f"  {len(saved_entries)} file(s) saved, manifest {notes.name}")
+    console.print(f"saved:    [bold]{len(saved_entries)}[/] file(s)")
+    console.print(f"manifest: [dim]{notes.name}[/]")
 
     section("Installing")
     gated: dict[Validate, list[Package]] = {}
@@ -1027,27 +1049,28 @@ def install(packages_named: tuple[str, ...], *, dry_run: bool, dirty: bool) -> i
             if entry.package not in gated[rule.validate]:
                 gated[rule.validate].append(entry.package)
         suffix = "" if write is Write.INSTALL else f" [dim]({write})[/]"
-        console.print(f"  [green]+[/] {escape(str(entry.dest))}{suffix}")
+        console.print(f"[green]+[/] {escape(str(entry.dest))}{suffix}")
 
     for strategy, contributors in gated.items():
         section(f"Verifying {strategy} as installed")
-        console.print(f"  [dim]{', '.join(p.name for p in contributors)}[/]")
+        console.print(f"[dim]{', '.join(p.name for p in contributors)}[/]")
         if not validator(strategy).gate(contributors):
             log.error("%s is NOT valid; restore from %s now", strategy, backup)
+            outcome("red", f"{strategy} is NOT valid: restore from the backup now")
             return 1
 
     run_post(packages, dry_run=False)
 
-    console.print()
-    console.print(f"[green]Installed {len(pending)} file(s).[/]")
-    console.print(f"  replaced files are in {backup}, what each was in {notes.name}")
-    console.print("  restore one with its manifest entry:")
-    console.print(f"    cp {backup}/<saved> <dest>", markup=False)
+    outcome("green", f"Installed {len(pending)} file(s)")
+    console.print(f"backup:  [yellow]{escape(str(backup))}[/]")
+    console.print("restore: [dim]take <saved> and previous.* from the manifest[/]")
+    console.print(f"    cp {backup}/<saved> <dest>", markup=False, style="dim")
     console.print(
         "    chmod <previous.mode> <dest> && chown <previous.owner> <dest>",
         markup=False,
+        style="dim",
     )
-    console.print("    (both with sudo for a package that declares it)")
+    console.print("    [dim](both with sudo for a package that declares it)[/]")
     return 0
 
 

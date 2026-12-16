@@ -53,6 +53,7 @@ from pydantic import (
 )
 from rich.console import Console
 from rich.markup import escape
+from rich.table import Table
 
 REPO = Path(__file__).resolve().parent
 CONFIG = REPO / "migrate.toml"
@@ -133,6 +134,14 @@ CRITICAL = tuple(
 
 
 console = Console(stderr=True, highlight=False, soft_wrap=True)
+
+
+def outcome(colour: str, text: str) -> None:
+    """The closing rule: green done, yellow pending, red failed."""
+    console.print()
+    console.rule(f"[bold {colour}]{escape(text)}[/]")
+
+
 log = logging.getLogger("migrate")
 
 
@@ -390,7 +399,9 @@ class Migration:
     def note(self, what: str) -> None:
         self.notes.append(what)
 
-    def report(self) -> int:
+    @property
+    def summary(self) -> str:
+        """One cell for the closing table."""
         colour = "green" if self.ctx.apply else "yellow"
         verb = "done" if self.ctx.apply else "pending"
         parts = []
@@ -400,20 +411,25 @@ class Migration:
             parts.append(f"{len(self.kept_items)} kept")
         if self.settled_items:
             parts.append(f"[dim]{len(self.settled_items)} already done[/]")
-        quiet = "see below" if self.notes else "nothing to do"
-        summary = ", ".join(parts) or f"[dim]{quiet}[/]"
+        quiet = "see above" if self.notes else "nothing to do"
+        return " · ".join(parts) or f"[dim]{quiet}[/]"
 
-        console.print(f"[bold]{self.title:<42}[/] {summary}")
-        marker = "+" if self.ctx.apply else "~"
-        for item in self.changes:
-            console.print(f"    [{colour}]{marker}[/] {escape(item)}")
-        for item in self.kept_items:
-            console.print(f"    [dim]=[/] kept: {escape(item)}")
-        for item in self.notes:
-            console.print(f"    {item}")
-        if self.ctx.verbose:
-            for item in self.settled_items:
-                console.print(f"      [dim]{escape(item)}[/]")
+    def report(self) -> int:
+        """A section with what is worth reading, only when there is some."""
+        settled = self.settled_items if self.ctx.verbose else []
+        if self.changes or self.kept_items or self.notes or settled:
+            console.print()
+            console.rule(f"[bold yellow]{escape(self.title)}[/]")
+            colour = "green" if self.ctx.apply else "yellow"
+            marker = "+" if self.ctx.apply else "~"
+            for item in self.changes:
+                console.print(f"[{colour}]{marker}[/] {escape(item)}")
+            for item in self.kept_items:
+                console.print(f"[dim]= kept:[/] {escape(item)}")
+            for item in self.notes:
+                console.print(item)
+            for item in settled:
+                console.print(f"[dim]  {escape(item)}[/]")
 
         return len(self.changes)
 
@@ -703,8 +719,12 @@ class Migrate:
         create_logger(verbose)
         by_name = {migration.name: migration for migration in MIGRATIONS}
         if listing:
+            table = Table(show_header=True, header_style="bold", box=None)
+            table.add_column("migration", style="bold yellow")
+            table.add_column("what it cleans")
             for migration in MIGRATIONS:
-                console.print(f"{migration.name:<22} {migration.title}")
+                table.add_row(migration.name, migration.title)
+            console.print(table)
             return
         unknown = [name for name in migrations if name not in by_name]
         if unknown:
@@ -715,32 +735,44 @@ class Migrate:
 
         ctx = Context(yes, verbose, Config.load())
         selected = [m for m in MIGRATIONS if not migrations or m.name in migrations]
-        console.print("[bold]migrate[/]" + ("" if ctx.apply else "[dim] (dry run)[/]"))
-        console.print()
+        console.rule("[bold yellow]migrate[/]" + ("" if ctx.apply else " (dry run)"))
         changes = 0
+        steps = []
         for migration in selected:
             step = migration(ctx)
+            steps.append(step)
             # Reported even when a change aborts the run, so what already
             # happened is on screen above the traceback.
             try:
-                step.migrate()
+                if ctx.apply:
+                    step.migrate()
+                else:
+                    with console.status(f"Checking: {escape(step.title)}"):
+                        step.migrate()
             finally:
                 changes += step.report()
 
         console.print()
+        table = Table(show_header=True, header_style="bold", box=None)
+        table.add_column("migration", style="bold")
+        table.add_column("result")
+        for step in steps:
+            table.add_row(step.name, step.summary)
+        console.print(table)
+
         manual = (
-            f" [yellow]{ctx.manual} package command(s) above to run by hand.[/]"
+            f"; {ctx.manual} package command(s) above to run by hand"
             if ctx.manual
             else ""
         )
         if not ctx.apply:
             if changes:
-                console.print(
-                    f"[yellow]{changes} change(s) pending.[/] Re-run with -y to apply."
-                    + manual
+                outcome(
+                    "yellow",
+                    f"{changes} change(s) pending, re-run with -y to apply{manual}",
                 )
             else:
-                console.print("[green]No cleanup pending.[/]" + manual)
+                outcome("yellow" if manual else "green", f"No cleanup pending{manual}")
             return
 
         # Every -y run, not only one that changed something: a run that removed
@@ -751,18 +783,15 @@ class Migrate:
         if ctx.fonts_removed:
             ctx.run("fc-cache", "-f")
         if ctx.failures:
-            console.print(
-                f"[red]{ctx.failures} change(s) failed, see above.[/] "
-                f"{changes} applied."
+            outcome(
+                "red", f"{ctx.failures} change(s) failed, see above; {changes} applied"
             )
             sys.exit(1)
         if changes:
-            console.print(
-                f"[green]{changes} change(s) applied.[/] Now run: task deploy:linux"
-                + manual
-            )
+            outcome("green", f"{changes} change(s) applied{manual}")
+            console.print("next: [yellow]task deploy:linux[/]")
         else:
-            console.print("[green]Nothing needed changing.[/]" + manual)
+            outcome("yellow" if manual else "green", f"Nothing needed changing{manual}")
 
 
 if __name__ == "__main__":
