@@ -842,7 +842,12 @@ def run_post(packages: list[Package], *, dry_run: bool) -> None:
             for name, output in (("stdout", cmd.stdout), ("stderr", cmd.stderr))
             if output is Output.HIDE
         ]
-        quiet = f" [dim]· {', '.join(hidden)} hidden[/]" if hidden else ""
+        # Struck through on a terminal; spelled out where styling is dropped,
+        # since a plain "stdout" would read as the opposite.
+        quiet = "".join(
+            f" [dim strike]{name}[/]" if console.is_terminal else f" ({name} hidden)"
+            for name in hidden
+        )
         console.print(
             f"[yellow]$[/] {escape(' '.join(cmd.argv))}"
             f"  [dim]({', '.join(asked)})[/]{quiet}"
