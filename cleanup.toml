@@ -1,0 +1,261 @@
+# What cleanup.py removes from machines that deployed something since retired.
+# Neither stow, install.py nor yay deletes anything, so every retirement adds
+# its leftovers here in the same commit.
+#
+# [[links]]   deployed paths in ~, removed as the invoking user
+# [[system]]  paths install.py copied under /, removed with sudo
+# Each group needs a `reason`, and takes an optional `date` (unquoted TOML
+# date) the cleanup was recorded on; `cleanup.py -v` shows it beside every
+# path, so a group every machine has settled for long enough can be dropped. `stale = true` (the default) removes a path only
+# while it is stow residue: a dangling link, a link into this repo, or a
+# directory holding nothing else, so a real file an app wrote under the same
+# name is kept. Set `stale = false` only for a path nothing but this repo can
+# ever own.
+
+[[links]]
+reason = "sway and its helpers, retired in the 2026-08 migration"
+date = 2026-10-29
+stale = false
+paths = [
+  "~/.config/sway",
+  "~/.config/swaylock",
+  "~/.config/swayr",
+  "~/.config/sworkstyle",
+  "~/.config/pacman/sway.txt",
+  "~/.config/uwsm/env-sway",
+  "~/.config/waybar/sway.jsonc",
+  "~/.config/xdg-desktop-portal/sway-portals.conf",
+  "~/.config/systemd/user/autotiling-rs.service",
+  "~/.config/systemd/user/swayidle.service",
+  "~/.config/systemd/user/swayrd.service",
+  "~/.config/systemd/user/sworkstyle.service",
+  "~/.config/systemd/user/wl-gammarelay-rs.service",
+  "~/.config/systemd/user/waybar@sway.service.d",
+]
+
+[[links]]
+# NOT ~/.config/google-chrome: the repo's symlinks under it are already gone,
+# but the directory holds native-messaging manifests written by Bitwarden,
+# Claude and Granted.
+reason = "retired earlier in the same migration"
+date = 2026-10-29
+stale = false
+paths = [
+  "~/.config/chrome-flags.conf",
+  "~/.config/systemd/user/dex.service",
+]
+
+[[links]]
+reason = "mako, replaced by swaync"
+date = 2026-10-29
+stale = false
+paths = ["~/.config/mako"]
+
+[[links]]
+# stow never removes a link whose source left the repo, so these dangle after
+# the move. notify.py already dangles, from commit 035fae7.
+reason = "lib modules that moved into the shared dotlib package"
+date = 2026-10-29
+stale = false
+paths = [
+  "~/.config/hypr/scripts/lib/cli.py",
+  "~/.config/hypr/scripts/lib/notify.py",
+  "~/.config/wayland/scripts/lib/cli.py",
+  "~/.config/wayland/scripts/lib/desktop.py",
+  "~/.config/wayland/scripts/lib/notify.py",
+  "~/.local/bin/lib",
+]
+
+[[links]]
+reason = "hyprctl lived in dotlib briefly before moving back to the hyprland project"
+date = 2026-10-29
+stale = false
+paths = ["~/.config/wayland/lib/src/dotlib/hyprctl.py"]
+
+[[links]]
+# ai.lua went in bd349de, speech.md in a208651; config.yaml.new was never
+# tracked at all, so it is a stray a hyprpilot run left behind.
+reason = "older removals whose deployed links were never cleaned"
+date = 2026-10-29
+stale = false
+paths = [
+  "~/.config/hypr/modes/ai.lua",
+  "~/.config/wayland/scripts/speech.md",
+  "~/.config/hyprpilot/config.yaml.new",
+]
+
+[[links]]
+reason = "the kitty platform split collapsed to a single globinclude"
+date = 2026-10-29
+stale = false
+paths = [
+  "~/.config/kitty/linux.conf",
+  "~/.config/kitty/macos.conf",
+]
+
+[[links]]
+# Its unit file and state are real files its installer wrote, not stow links,
+# so removing the package leaves them.
+reason = "hyprwhspr, replaced by speech.py's own capture"
+date = 2026-10-29
+stale = false
+paths = [
+  "~/.config/hyprwhspr",
+  "~/.config/systemd/user/hyprwhspr.service",
+  "~/.config/systemd/user/hyprwhspr.service.d",
+  "~/.local/share/hyprwhspr",
+  "~/.local/state/hyprwhspr",
+]
+
+[[links]]
+# It only poked RTMIN+5 on spotify metadata changes; mpris is D-Bus driven.
+reason = "playerctl-waybar, replaced by waybar's native mpris module"
+date = 2026-10-29
+stale = false
+paths = ["~/.config/systemd/user/playerctl-waybar.service"]
+
+[[links]]
+reason = "the sway session units and the audio idle inhibitor, found dangling on emanet"
+date = 2026-10-29
+paths = [
+  "~/.config/systemd/user/sway-session.service",
+  "~/.config/systemd/user/sway-session.target",
+  "~/.config/systemd/user/sway-audio-idle-inhibit.service",
+]
+
+[[links]]
+reason = "hyprland's session units, replaced by uwsm, and drop-ins of the ydotool and hyprpilot units that no longer ship"
+date = 2026-10-29
+paths = [
+  "~/.config/systemd/user/hyprland-session.service",
+  "~/.config/systemd/user/hyprland-session.target",
+  "~/.config/systemd/user/ydotool.service.d",
+  "~/.config/systemd/user/hyprpilot.service.d",
+]
+
+[[links]]
+reason = "the termfilechooser scripts and the opencode tui/notify files, now carried by other packages or dropped"
+date = 2026-10-29
+paths = [
+  "~/.config/xdg-desktop-portal-termfilechooser/ranger.sh",
+  "~/.config/xdg-desktop-portal-termfilechooser/common.sh",
+  "~/.config/opencode-kilic/tui.json",
+  "~/.config/opencode-kilic/plugins/notify.js",
+  "~/.config/opencode-laravel/tui.json",
+  "~/.config/opencode-laravel/plugins/notify.js",
+]
+
+[[links]]
+reason = "the wayland lib modules that moved into dotlib along with the rest"
+date = 2026-10-29
+paths = [
+  "~/.config/wayland/scripts/lib/enrich.py",
+  "~/.config/wayland/scripts/lib/waybar.py",
+]
+
+[[links]]
+reason = "a DaVinci Resolve launcher and the Consolas ligature font, both dropped"
+date = 2026-10-29
+paths = [
+  "~/.local/share/applications/DaVinciResolve.desktop",
+  "~/.local/share/fonts/TTF/Consolasligaturizedv3.ttf",
+  "~/.local/share/fonts/TTF/Consolasligaturizedv3-Bold.ttf",
+  "~/.local/share/fonts/TTF/Consolasligaturizedv3-Italic.ttf",
+  "~/.local/share/fonts/TTF/Consolasligaturizedv3-BoldItalic.ttf",
+]
+
+[[links]]
+reason = "input-remapper's own xdg autostart entry already runs the autoload"
+date = 2026-10-30
+paths = ["~/.config/systemd/user/input-remapper-autoload.service"]
+
+[[links]]
+reason = "grimshot.sh, replaced by screenshot.py"
+date = 2026-10-30
+paths = ["~/.config/hypr/scripts/grimshot.sh"]
+
+[[links]]
+reason = "install-plugins.sh, an empty hyprpm list nothing ran any more"
+date = 2026-10-30
+paths = ["~/.config/hypr/scripts/install-plugins.sh"]
+
+[[links]]
+reason = "switch-window.py and steal-window.py, merged into window.py"
+date = 2026-11-08
+paths = [
+  "~/.config/hypr/scripts/switch-window.py",
+  "~/.config/hypr/scripts/steal-window.py",
+]
+
+[[links]]
+reason = "a stow run from the wrong directory linked playerctl-waybar.service under ~/systemd"
+date = 2026-10-29
+paths = ["~/systemd"]
+
+[[system]]
+# The sway entries still show sway in the greeter, pointing at a binary that is
+# no longer installed.
+reason = "real files install.py had copied before their source was removed"
+date = 2026-10-29
+stale = false
+paths = [
+  "/usr/local/share/wayland-sessions/sway-amd-uwsm.desktop",
+  "/usr/local/share/wayland-sessions/sway-nvidia-uwsm.desktop",
+  "/etc/systemd/system/sysctl-dotfiles.service",
+  "/etc/tlp.conf.pacsave",
+  "/usr/local/bin/__pycache__",
+]
+
+[[system]]
+# TODO: @cenk1cenk2 remove only after home-assistant!69 merges; until then this
+# is what keeps the old bare `jumpy` over ssh working.
+reason = "jumpy moved to ~/.local/bin"
+date = 2026-10-29
+stale = false
+paths = ["/usr/local/bin/jumpy"]
+
+[[system]]
+reason = "links from the stow-based rootfs, dangling since it moved to install.py"
+date = 2026-10-29
+paths = [
+  "/etc/systemd/user/sway-session.service",
+  "/etc/systemd/user/sway-session.target",
+  "/etc/udev/scripts/wayland-notify-send.sh",
+]
+
+# Units that no longer ship, whose enablement links outlive them. A system unit
+# install.py placed also needs its file under [[system]].
+[units]
+# tailscale-systray moved into hyprland's autostart list, so leaving it enabled
+# means two mechanisms start the same unit.
+user = [
+  "waybar@sway.service",
+  "tailscale-systray.service",
+  "hyprwhspr.service",
+  "hyprpilot.service",
+]
+system = []
+
+# Packages dropped from every pacman/*.txt list. Dropping a name only stops new
+# installs, so cleanup prints the `yay -Rns` command for the ones still
+# installed; it never removes packages itself. Moving a package between lists
+# is not a removal.
+[packages]
+removed = [
+  "autotiling-rs",
+  "coppwr",
+  "hypr-zoom",
+  "hyprwhspr",
+  "nwg-wrapper",
+  "sway",
+  "sway-audio-idle-inhibit-git",
+  "swaybg",
+  "swaycwd",
+  "swayidle",
+  "swaylock-effects-git",
+  "swayr",
+  "sworkstyle",
+  "wayfreeze-git",
+  "wl-gammarelay-rs",
+  "ydotool",
+]

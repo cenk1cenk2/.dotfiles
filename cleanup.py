@@ -11,7 +11,8 @@ deleting it after one pass.
 
 Each piece of work is a `Migration` subclass listed in `MIGRATIONS`, run in
 that order. Every one is idempotent: what is already done is reported as such
-and skipped.
+and skipped. What the list migrations remove is data, in `cleanup.toml`; this
+file holds only the logic.
 
     ./cleanup.py                  show what every migration would do
     ./cleanup.py -y               do it
@@ -29,15 +30,31 @@ import logging
 import os
 import subprocess
 import sys
+import tomllib
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
+from typing import Annotated, Self
 
 import click
 from dotlib.cli import create_logger
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    Strict,
+    StrictBool,
+    StrictStr,
+    StringConstraints,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from rich.console import Console
 from rich.markup import escape
 
 REPO = Path(__file__).resolve().parent
+CONFIG = REPO / "cleanup.toml"
 HOME = Path.home()
 # Stow links into the main checkout, which is not REPO when this runs from a
 # worktree.
@@ -79,20 +96,122 @@ class Entry:
     # a link into this repo, or a directory holding nothing else. A real file
     # that shares the name is kept.
     safe: bool
+    since: date | None = None
+
+    @property
+    def age(self) -> str:
+        """How long the cleanup has been recorded, so an old entry every
+        machine has settled can be dropped."""
+        return f" (since {self.since})" if self.since else ""
 
 
-def unconditional(*paths: str) -> list[Entry]:
-    return [Entry(Path(p).expanduser(), False) for p in paths]
+def refusal(path: Path) -> str | None:
+    """Why a path must never be removed, or None. Entries drive `rm -rf`, so a
+    truncated path must not take a whole tree with it."""
+    if not path.is_absolute() or ".." in path.parts:
+        return "not an absolute, normalised path"
+    if any(c in str(path) for c in "*?["):
+        return "a glob, not a path"
+    if path.is_relative_to(Path("/etc/pam.d")) or path.is_relative_to(
+        Path("/etc/sudoers.d")
+    ):
+        return "authentication config is never removed here"
+    if any(path.is_relative_to(repo) for repo in REPOS):
+        return "inside the repo, which git owns"
+    protected = (Path("/"), HOME, *CONTAINERS)
+    if any(path == p or p.is_relative_to(path) for p in protected):
+        return "a protected directory or one of its ancestors"
+    return None
 
 
-def stale(*paths: str) -> list[Entry]:
-    return [Entry(Path(p).expanduser(), True) for p in paths]
+NonEmpty = Annotated[StrictStr, StringConstraints(min_length=1)]
+# A TOML date, unquoted: `date = 2026-10-29`. Named apart from `date`, which a
+# field of that name would shadow inside its model.
+Day = Annotated[date, Strict()]
+Unit = Annotated[StrictStr, StringConstraints(pattern=r"^[^/\s]+\.[a-z]+$")]
+Package = Annotated[StrictStr, StringConstraints(pattern=r"^[a-z0-9@._+-]+$")]
+
+
+class Group(BaseModel):
+    """One `[[links]]` or `[[system]]` table: paths retired for one reason."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    reason: NonEmpty
+    date: Day | None = None
+    stale: StrictBool = True
+    paths: Annotated[list[NonEmpty], Field(min_length=1)]
+
+    @field_validator("paths")
+    @classmethod
+    def guarded(cls, paths: list[str]) -> list[str]:
+        for raw in paths:
+            if why := refusal(Path(raw).expanduser()):
+                raise ValueError(f"{raw}: {why}")
+        return paths
+
+    def entries(self) -> list[Entry]:
+        return [Entry(Path(p).expanduser(), self.stale, self.date) for p in self.paths]
+
+
+class Units(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    user: list[Unit] = []
+    system: list[Unit] = []
+
+
+class Packages(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    removed: list[Package] = []
+
+
+class Config(BaseModel):
+    """The whole `cleanup.toml`. Unknown keys are rejected: a misspelled
+    `stale` falling back to its default would change what gets removed."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    links: list[Group] = []
+    system: list[Group] = []
+    units: Units = Units()
+    packages: Packages = Packages()
+
+    @model_validator(mode="after")
+    def placed(self) -> Self:
+        seen: set[Path] = set()
+        for section, groups in (("links", self.links), ("system", self.system)):
+            for entry in (e for g in groups for e in g.entries()):
+                # links are removed as the user, system entries with sudo:
+                # each section stays on its side of $HOME.
+                if entry.path.is_relative_to(HOME) != (section == "links"):
+                    side = "inside" if section == "links" else "outside"
+                    raise ValueError(f"{section}: {entry.path} must be {side} {HOME}")
+                if entry.path in seen:
+                    raise ValueError(f"{entry.path} is listed twice")
+                seen.add(entry.path)
+        return self
+
+    @classmethod
+    def load(cls) -> Config:
+        try:
+            return cls.model_validate(tomllib.loads(CONFIG.read_text()))
+        except (OSError, tomllib.TOMLDecodeError) as err:
+            raise SystemExit(f"{CONFIG.name}: {err}") from None
+        except ValidationError as err:
+            problems = "; ".join(
+                f"{'.'.join(map(str, e['loc'])) or '(root)'}: {e['msg']}"
+                for e in err.errors(include_url=False)
+            )
+            raise SystemExit(f"{CONFIG.name}: {problems}") from None
 
 
 class Context:
     """What every migration shares: the apply flag, verbosity and commands."""
 
-    def __init__(self, apply: bool, verbose: bool) -> None:
+    def __init__(self, apply: bool, verbose: bool, config: Config) -> None:
+        self.config = config
         self.apply = apply
         self.verbose = verbose
         self.fonts_removed = False
@@ -198,46 +317,35 @@ class Migration:
 
 
 class Paths(Migration):
-    """Remove a list of paths; already-gone ones are settled."""
+    """Remove the paths of one `cleanup.toml` section; already-gone ones are
+    settled."""
 
-    entries: tuple[Entry, ...] = ()
+    section = ""
     privileged = False
+
+    @property
+    def entries(self) -> list[Entry]:
+        groups: list[Group] = getattr(self.ctx.config, self.section)
+        return [entry for group in groups for entry in group.entries()]
 
     def migrate(self) -> None:
         for entry in self.entries:
             path = entry.path
-            if refused := self.refuse(path):
+            # Checked when the config loads too; this is the one that stands
+            # between a path and `rm -rf` whatever built the entry.
+            if refused := refusal(path):
                 raise SystemExit(f"{self.name}: refusing to remove {path}: {refused}")
             if not path.exists() and not path.is_symlink():
-                self.settled(f"gone: {path}")
+                self.settled(f"gone: {path}{entry.age}")
             elif entry.safe and not self.residue(path):
-                self.kept(f"{path} (a real file, not stow residue)")
+                self.kept(f"{path} (a real file, not stow residue){entry.age}")
             else:
                 self.change(
-                    f"remove {path}",
+                    f"remove {path}{entry.age}",
                     ["rm", "-rf", "--", str(path)],
                     privileged=self.privileged,
                 )
                 self.ctx.fonts_removed |= path.is_relative_to(FONTS)
-
-    @staticmethod
-    def refuse(path: Path) -> str | None:
-        """Why an entry must never be removed, or None. These drive `rm -rf`,
-        so a truncated path must not take a whole tree with it."""
-        if not path.is_absolute() or ".." in path.parts:
-            return "not an absolute, normalised path"
-        if any(c in str(path) for c in "*?["):
-            return "a glob, not a path"
-        if path.is_relative_to(Path("/etc/pam.d")) or path.is_relative_to(
-            Path("/etc/sudoers.d")
-        ):
-            return "authentication config is never removed here"
-        if any(path.is_relative_to(repo) for repo in REPOS):
-            return "inside the repo, which git owns"
-        protected = (Path("/"), HOME, *CONTAINERS)
-        if any(path == p or p.is_relative_to(path) for p in protected):
-            return "a protected directory or one of its ancestors"
-        return None
 
     def residue(self, path: Path) -> bool:
         if path.is_symlink():
@@ -254,158 +362,17 @@ class RetiredLinks(Paths):
 
     name = "retired-links"
     title = "Retired symlinks in ~"
-    entries = (
-        # sway and its helpers
-        *unconditional(
-            "~/.config/sway",
-            "~/.config/swaylock",
-            "~/.config/swayr",
-            "~/.config/sworkstyle",
-            "~/.config/pacman/sway.txt",
-            "~/.config/uwsm/env-sway",
-            "~/.config/waybar/sway.jsonc",
-            "~/.config/xdg-desktop-portal/sway-portals.conf",
-            "~/.config/systemd/user/autotiling-rs.service",
-            "~/.config/systemd/user/swayidle.service",
-            "~/.config/systemd/user/swayrd.service",
-            "~/.config/systemd/user/sworkstyle.service",
-            "~/.config/systemd/user/wl-gammarelay-rs.service",
-            "~/.config/systemd/user/waybar@sway.service.d",
-        ),
-        # retired earlier in the same migration. NOT ~/.config/google-chrome --
-        # the repo's symlinks under it are already gone, but the directory holds
-        # native-messaging manifests written by Bitwarden, Claude and Granted.
-        *unconditional(
-            "~/.config/chrome-flags.conf",
-            "~/.config/systemd/user/dex.service",
-        ),
-        # mako, replaced by swaync
-        *unconditional("~/.config/mako"),
-        # lib modules that moved into the shared dotlib package. stow never removes
-        # a link whose source left the repo, so these dangle after the migration.
-        # notify.py already dangles, from commit 035fae7.
-        *unconditional(
-            "~/.config/hypr/scripts/lib/cli.py",
-            "~/.config/hypr/scripts/lib/notify.py",
-            "~/.config/wayland/scripts/lib/cli.py",
-            "~/.config/wayland/scripts/lib/desktop.py",
-            "~/.config/wayland/scripts/lib/notify.py",
-            "~/.local/bin/lib",
-        ),
-        # hyprctl briefly lived in dotlib before moving back to the hyprland
-        # project, so a machine that deployed in between has this dangling.
-        *unconditional("~/.config/wayland/lib/src/dotlib/hyprctl.py"),
-        # Older removals whose deployed links were never cleaned. ai.lua went in
-        # bd349de, speech.md in a208651; config.yaml.new was never tracked at all,
-        # so it is a stray a hyprpilot run left behind.
-        *unconditional(
-            "~/.config/hypr/modes/ai.lua",
-            "~/.config/wayland/scripts/speech.md",
-            "~/.config/hyprpilot/config.yaml.new",
-        ),
-        # the kitty platform split collapsed to a single globinclude
-        *unconditional(
-            "~/.config/kitty/linux.conf",
-            "~/.config/kitty/macos.conf",
-        ),
-        # hyprwhspr, replaced by speech.py's own capture. Its unit file and state
-        # are real files its installer wrote, not stow links, so removing the
-        # package leaves them. Uninstall `hyprwhspr` from the AUR separately.
-        *unconditional(
-            "~/.config/hyprwhspr",
-            "~/.config/systemd/user/hyprwhspr.service",
-            "~/.config/systemd/user/hyprwhspr.service.d",
-            "~/.local/share/hyprwhspr",
-            "~/.local/state/hyprwhspr",
-        ),
-        # playerctl-waybar, replaced by waybar's native mpris module. It only
-        # poked RTMIN+5 on spotify metadata changes; mpris is D-Bus driven.
-        *unconditional("~/.config/systemd/user/playerctl-waybar.service"),
-        # Links whose repo sources were removed after the migration, found
-        # dangling on emanet 2026-10-29. Not removed unconditionally: some of
-        # these names are ones an app may write itself.
-        #
-        # the sway session units and the audio idle inhibitor
-        *stale(
-            "~/.config/systemd/user/sway-session.service",
-            "~/.config/systemd/user/sway-session.target",
-            "~/.config/systemd/user/sway-audio-idle-inhibit.service",
-        ),
-        # hyprland's session units, replaced by uwsm, and the drop-ins of the
-        # ydotool and hyprpilot units that no longer ship
-        *stale(
-            "~/.config/systemd/user/hyprland-session.service",
-            "~/.config/systemd/user/hyprland-session.target",
-            "~/.config/systemd/user/ydotool.service.d",
-            "~/.config/systemd/user/hyprpilot.service.d",
-        ),
-        # the termfilechooser scripts and the opencode tui/notify files, now
-        # carried by other packages or dropped
-        *stale(
-            "~/.config/xdg-desktop-portal-termfilechooser/ranger.sh",
-            "~/.config/xdg-desktop-portal-termfilechooser/common.sh",
-            "~/.config/opencode-kilic/tui.json",
-            "~/.config/opencode-kilic/plugins/notify.js",
-            "~/.config/opencode-laravel/tui.json",
-            "~/.config/opencode-laravel/plugins/notify.js",
-        ),
-        # the wayland lib modules that moved into dotlib along with the rest
-        *stale(
-            "~/.config/wayland/scripts/lib/enrich.py",
-            "~/.config/wayland/scripts/lib/waybar.py",
-        ),
-        # a DaVinci Resolve launcher and the Consolas ligature font, both dropped
-        *stale(
-            "~/.local/share/applications/DaVinciResolve.desktop",
-            "~/.local/share/fonts/TTF/Consolasligaturizedv3.ttf",
-            "~/.local/share/fonts/TTF/Consolasligaturizedv3-Bold.ttf",
-            "~/.local/share/fonts/TTF/Consolasligaturizedv3-Italic.ttf",
-            "~/.local/share/fonts/TTF/Consolasligaturizedv3-BoldItalic.ttf",
-        ),
-        # input-remapper's own xdg autostart entry already runs the autoload
-        *stale("~/.config/systemd/user/input-remapper-autoload.service"),
-        # grimshot.sh, replaced by screenshot.py
-        *stale("~/.config/hypr/scripts/grimshot.sh"),
-        # install-plugins.sh, an empty hyprpm list nothing ran any more
-        *stale("~/.config/hypr/scripts/install-plugins.sh"),
-        # switch-window.py and steal-window.py, merged into window.py
-        *stale(
-            "~/.config/hypr/scripts/switch-window.py",
-            "~/.config/hypr/scripts/steal-window.py",
-        ),
-        # a stow run from the wrong directory linked playerctl-waybar.service
-        # under ~/systemd instead of ~/.config/systemd/user
-        *stale("~/systemd"),
-    )
+    section = "links"
 
 
 class SystemLeftovers(Paths):
     """Real files install.py had already copied, so removing the source left
-    them behind. The sway entries still show sway in the greeter, pointing at a
-    binary that is no longer installed."""
+    them behind."""
 
     name = "system-files"
     title = "Leftover system files (sudo)"
+    section = "system"
     privileged = True
-    entries = (
-        *unconditional(
-            "/usr/local/share/wayland-sessions/sway-amd-uwsm.desktop",
-            "/usr/local/share/wayland-sessions/sway-nvidia-uwsm.desktop",
-            "/etc/systemd/system/sysctl-dotfiles.service",
-            "/etc/tlp.conf.pacsave",
-            "/usr/local/bin/__pycache__",
-            # jumpy moved to ~/.local/bin. Remove ONLY after home-assistant!69
-            # merges -- until then this is what makes the old bare `jumpy` over
-            # ssh keep working.
-            "/usr/local/bin/jumpy",
-        ),
-        # links from the stow-based rootfs, dangling since it moved to install.py
-        *stale(
-            "/etc/systemd/user/sway-session.service",
-            "/etc/systemd/user/sway-session.target",
-            "/etc/udev/scripts/wayland-notify-send.sh",
-        ),
-    )
 
 
 class GeoclueRename(Migration):
@@ -450,9 +417,13 @@ class RetiredUnits(Migration):
     """Enablement links of units that no longer ship. They live in .wants and
     .requires directories outside any package, so they outlive the unit."""
 
-    units: tuple[str, ...] = ()
+    scope = ""
     root = USER_UNITS
     privileged = False
+
+    @property
+    def units(self) -> list[str]:
+        return getattr(self.ctx.config.units, self.scope)
 
     def migrate(self) -> None:
         # NOTE: `systemctl disable` on a unit whose file is a symlink ("linked"
@@ -476,26 +447,18 @@ class RetiredUnits(Migration):
 
 
 class RetiredUserUnits(RetiredUnits):
-    """waybar@sway and hyprwhspr: their packages are gone. tailscale-systray
-    moved into hyprland's autostart list, so leaving it enabled means two
-    mechanisms start the same unit. hyprpilot was removed."""
-
     name = "retired-user-units"
     title = "Enablement of retired user units"
-    units = (
-        "waybar@sway.service",
-        "tailscale-systray.service",
-        "hyprwhspr.service",
-        "hyprpilot.service",
-    )
+    scope = "user"
 
 
 class RetiredSystemUnits(RetiredUnits):
-    """System units install.py placed under /etc/systemd/system that no longer
-    ship. Their unit files are removed through SystemLeftovers."""
+    """Units install.py placed under /etc/systemd/system. Their unit files are
+    removed through SystemLeftovers."""
 
     name = "retired-system-units"
     title = "Enablement of retired system units (sudo)"
+    scope = "system"
     root = Path("/etc/systemd/system")
     privileged = True
 
@@ -514,11 +477,9 @@ class Networkd(Migration):
         "systemd-networkd.socket",
         "systemd-networkd-wait-online.service",
     )
-    files = unconditional(
-        *(
-            f"/etc/systemd/network/20-{name}.network"
-            for name in ("ethernet", "wlan", "wwan")
-        )
+    files = tuple(
+        Path(f"/etc/systemd/network/20-{name}.network")
+        for name in ("ethernet", "wlan", "wwan")
     )
 
     def migrate(self) -> None:
@@ -549,15 +510,15 @@ class Networkd(Migration):
         else:
             self.change(f"mask {wait}", ["systemctl", "mask", wait], privileged=True)
 
-        for entry in self.files:
-            if entry.path.exists() or entry.path.is_symlink():
+        for path in self.files:
+            if path.exists() or path.is_symlink():
                 self.change(
-                    f"remove {entry.path}",
-                    ["rm", "-rf", "--", str(entry.path)],
+                    f"remove {path}",
+                    ["rm", "-rf", "--", str(path)],
                     privileged=True,
                 )
             else:
-                self.settled(f"gone: {entry.path}")
+                self.settled(f"gone: {path}")
 
 
 class PackageLists(Migration):
@@ -570,9 +531,6 @@ class PackageLists(Migration):
     # A list counts as this machine's once more than this share of it is
     # installed, so the GPU and gaming lists apply only where they were adopted.
     adopted_share = 0.5
-    # Packages dropped from the lists. Dropping a name only stops new installs;
-    # machines that already have it keep it until removed by hand.
-    removed = lists / "removed.log"
 
     def migrate(self) -> None:
         if not self.ctx.run("which", "pacman", check=False).stdout:
@@ -599,7 +557,7 @@ class PackageLists(Migration):
             install.extend(p for p in missing if p not in install)
 
         installed = set(self.ctx.run("pacman", "-Qq").stdout.split())
-        remove = [p for p in self.removed.read_text().split() if p in installed]
+        remove = [p for p in self.ctx.config.packages.removed if p in installed]
 
         if install:
             self.note(f"run: yay -S --needed {' '.join(install)}")
@@ -653,7 +611,7 @@ class Cleanup:
                 param_hint="MIGRATION",
             )
 
-        ctx = Context(yes, verbose)
+        ctx = Context(yes, verbose, Config.load())
         selected = [m for m in MIGRATIONS if not migrations or m.name in migrations]
         console.print("[bold]cleanup[/]" + ("" if ctx.apply else "[dim] (dry run)[/]"))
         console.print()

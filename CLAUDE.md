@@ -79,23 +79,27 @@ automatically dead; see `.docs/kitty/`.
   A new kind of cleanup is a new subclass, not another step in an existing one.
   It never installs or removes packages: it prints the `yay` commands instead,
   for what the adopted `pacman/*.txt` lists are missing (a list counts once
-  more than half of it is installed) and for packages in
-  `pacman/.config/pacman/removed.log` still present. The `.log` extension
-  keeps it out of the `*.txt` install lists.
+  more than half of it is installed) and for removed packages still present.
+- **What gets removed is data in `cleanup.toml`**, validated by pydantic before
+  anything runs: unknown keys, a path that is `/`, `~`, a shared directory such
+  as `/etc` or `~/.config` (or an ancestor of one), anything under
+  `/etc/pam.d` or `/etc/sudoers.d` or inside the repo, a relative path, a glob,
+  a duplicate, or a `[[system]]` path in `~` (and the reverse) all stop the run.
 - **Every retirement records its cleanup in the same commit.** Neither stow,
   `install.py` nor yay deletes anything, so a removal that only edits the repo
-  leaves every machine that already deployed it carrying the old copy:
-  - a stowed file removed or renamed: a `stale(...)` entry in
-    `RetiredLinks.entries`
-  - a file `install.py` copied under `/`: an entry in `SystemLeftovers.entries`
-  - a unit that no longer ships: its name in `RetiredUserUnits.units`, or
-    `RetiredSystemUnits.units` for one `install.py` placed under
-    `/etc/systemd/system` (its file also goes in `SystemLeftovers.entries`)
-  - a package dropped from every `pacman/*.txt` list: a line in `removed.log`.
+  leaves every machine that already deployed it carrying the old copy. In
+  `cleanup.toml`, with a `reason` and the `date` it was recorded:
+  - a stowed file removed or renamed: a `[[links]]` group
+  - a file `install.py` copied under `/`: a `[[system]]` group
+  - a unit that no longer ships: its name in `units.user`, or `units.system`
+    for one `install.py` placed under `/etc/systemd/system` (its file also
+    goes in a `[[system]]` group)
+  - a package dropped from every `pacman/*.txt` list: `packages.removed`.
     Moving a package between lists is not a removal.
 
-  Prefer `stale` over `unconditional` unless nothing but this repo can ever
-  own the path, since `stale` keeps a real file an app wrote under that name.
+  Groups default to `stale = true`, which keeps a real file an app wrote under
+  the same name; set `stale = false` only when nothing but this repo can ever
+  own the path.
 - **Only tracked files are installed**, because the file list is `git ls-files`
   over the package. A file written but never `git add`ed is skipped in silence
   and the run still reports success, since nothing failed — it just had nothing
