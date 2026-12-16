@@ -19,9 +19,7 @@
       "Icon": "icons/volume",
       "Tooltip": "Volume down, mute or up, with the live level.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/volume",
@@ -41,9 +39,7 @@
       "Icon": "icons/media",
       "Tooltip": "Player control with live play state and player name; hold prev/next to seek 5s.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/media",
@@ -63,9 +59,7 @@
       "Icon": "icons/talk",
       "Tooltip": "Hold to unmute the default input.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/talk",

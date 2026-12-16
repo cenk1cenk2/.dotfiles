@@ -19,9 +19,7 @@
       "Icon": "icons/slot",
       "Tooltip": "Go to the workspace in this slot; hold to move the active window there.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/slot",
@@ -36,9 +34,7 @@
       "Icon": "icons/page",
       "Tooltip": "Page through workspaces; hold for first or last.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/page",
@@ -53,9 +49,7 @@
       "Icon": "icons/new",
       "Tooltip": "Go to the lowest unused workspace; hold to move the active window there.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/new",

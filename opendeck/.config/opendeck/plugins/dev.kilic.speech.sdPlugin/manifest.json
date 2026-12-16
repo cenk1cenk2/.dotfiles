@@ -19,9 +19,7 @@
       "Icon": "icons/stt",
       "Tooltip": "Toggle an STT or TTS session; hold to kill it.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/stt",
@@ -51,9 +49,7 @@
       "Icon": "icons/pause",
       "Tooltip": "Pause or resume an STT or TTS session; hold to kill it.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/pause",
@@ -78,9 +74,7 @@
       "Icon": "icons/seek",
       "Tooltip": "Seek TTS playback; hold to keep seeking.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/seek",
@@ -95,9 +89,7 @@
       "Icon": "icons/paste",
       "Tooltip": "Paste into the focused window and press Enter; hold to send /copy.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/paste",

@@ -1,1 +1,1549 @@
-{"infobars": [], "keys": [{"action": {"controllers": ["Keypad"], "disable_automatic_states": true, "encoder": null, "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png", "name": "Entity (custom icons)", "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin", "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html", "states": [{"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}, {"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}], "supported_in_multi_actions": true, "tooltip": "", "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity", "visible_in_action_list": true}, "children": null, "context": "Keypad.0.0", "current_state": 1, "settings": {"button": {"serviceLongPress": {"entityId": "fan.air_circulator", "serviceData": "", "serviceId": "fan.decrease_speed"}, "serviceRotation": {"entityId": "", "serviceData": "", "serviceId": ""}, "serviceShortPress": {"entityId": "fan.air_circulator", "serviceData": "", "serviceId": "fan.increase_speed"}, "serviceTap": {"entityId": "", "serviceData": "", "serviceId": ""}}, "controllerType": "Keypad", "display": {"backgroundColor": "", "backgroundColorEnd": "", "buttonLabels": "{{percentage}}", "buttonTitle": "circulator\n{% if state == 'on' %}{{ percentage }}%{% else %}off{% endif %}", "enableServiceIndicator": true, "entityId": "fan.air_circulator", "iconLayout": "STANDARD", "iconSettings": "PREFER_HA", "labelFontSize": 48, "useCustomButtonLabels": true, "useCustomTitle": true, "useStateImagesForOnOffStates": true}, "rotationTickBucketSizeMs": 300, "rotationTickMultiplier": 1, "version": 8}, "states": [{"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "circulator\n25%", "underline": false}, {"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "1.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "circulator\n25%", "underline": false}]}, {"action": {"controllers": ["Keypad"], "disable_automatic_states": true, "encoder": null, "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png", "name": "Entity (custom icons)", "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin", "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html", "states": [{"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}, {"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}], "supported_in_multi_actions": true, "tooltip": "", "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity", "visible_in_action_list": true}, "children": null, "context": "Keypad.1.0", "current_state": 0, "settings": {"button": {"serviceLongPress": {}, "serviceRotation": {"entityId": "", "serviceData": "", "serviceId": ""}, "serviceShortPress": {"entityId": "switch.air_circulator_horizontal_oscillation", "serviceData": "", "serviceId": "switch.toggle"}, "serviceTap": {"entityId": "", "serviceData": "", "serviceId": ""}}, "controllerType": "Keypad", "display": {"backgroundColor": "", "backgroundColorEnd": "", "buttonLabels": "{{percentage}}", "buttonTitle": "rotate\n{{ state }}", "enableServiceIndicator": true, "entityId": "switch.air_circulator_horizontal_oscillation", "iconLayout": "STANDARD", "iconSettings": "PREFER_HA", "labelFontSize": 48, "useCustomButtonLabels": true, "useCustomTitle": true, "useStateImagesForOnOffStates": true}, "rotationTickBucketSizeMs": 300, "rotationTickMultiplier": 1, "version": 8}, "states": [{"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "rotate", "underline": false}, {"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "1.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "rotate", "underline": false}]}, {"action": {"controllers": ["Keypad"], "disable_automatic_states": true, "encoder": null, "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png", "name": "Entity (custom icons)", "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin", "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html", "states": [{"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}, {"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}], "supported_in_multi_actions": true, "tooltip": "", "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity", "visible_in_action_list": true}, "children": null, "context": "Keypad.2.0", "current_state": 0, "settings": {"button": {"serviceLongPress": {}, "serviceRotation": {"entityId": "", "serviceData": "", "serviceId": ""}, "serviceShortPress": {"entityId": "switch.air_circulator_vertical_oscillation", "serviceData": "", "serviceId": "switch.toggle"}, "serviceTap": {"entityId": "", "serviceData": "", "serviceId": ""}}, "controllerType": "Keypad", "display": {"backgroundColor": "", "backgroundColorEnd": "", "buttonLabels": "{{percentage}}", "buttonTitle": "up/down\n{{ state }}", "enableServiceIndicator": true, "entityId": "switch.air_circulator_vertical_oscillation", "iconLayout": "STANDARD", "iconSettings": "PREFER_HA", "labelFontSize": 48, "useCustomButtonLabels": true, "useCustomTitle": true, "useStateImagesForOnOffStates": true}, "rotationTickBucketSizeMs": 300, "rotationTickMultiplier": 1, "version": 8}, "states": [{"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "up/down", "underline": false}, {"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "1.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "up/down", "underline": false}]}, {"action": {"controllers": ["Keypad"], "disable_automatic_states": true, "encoder": null, "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png", "name": "Entity (custom icons)", "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin", "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html", "states": [{"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}, {"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}], "supported_in_multi_actions": true, "tooltip": "", "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity", "visible_in_action_list": true}, "children": null, "context": "Keypad.3.0", "current_state": 0, "settings": {"button": {"serviceLongPress": {"entityId": "number.air_circulator_horizontal_angle", "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_horizontal_angle') | float(0) + (-5), state_attr('number.air_circulator_horizontal_angle', 'max') | float(0)] | min, state_attr('number.air_circulator_horizontal_angle', 'min') | float(0)] | max }}{% endraw %}\"}", "serviceId": "number.set_value"}, "serviceRotation": {"entityId": "", "serviceData": "", "serviceId": ""}, "serviceShortPress": {"entityId": "number.air_circulator_horizontal_angle", "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_horizontal_angle') | float(0) + (5), state_attr('number.air_circulator_horizontal_angle', 'max') | float(0)] | min, state_attr('number.air_circulator_horizontal_angle', 'min') | float(0)] | max }}{% endraw %}\"}", "serviceId": "number.set_value"}, "serviceTap": {"entityId": "", "serviceData": "", "serviceId": ""}}, "controllerType": "Keypad", "display": {"backgroundColor": "", "backgroundColorEnd": "", "buttonLabels": "{{percentage}}", "buttonTitle": "h-angle\n{{ state | int }}°", "enableServiceIndicator": true, "entityId": "number.air_circulator_horizontal_angle", "iconLayout": "STANDARD", "iconSettings": "PREFER_HA", "labelFontSize": 48, "useCustomButtonLabels": true, "useCustomTitle": true, "useStateImagesForOnOffStates": true}, "rotationTickBucketSizeMs": 300, "rotationTickMultiplier": 1, "version": 8}, "states": [{"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "h-angle\n-55°", "underline": false}, {"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "h-angle\n-55°", "underline": false}]}, {"action": {"controllers": ["Keypad"], "disable_automatic_states": true, "encoder": null, "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png", "name": "Entity (custom icons)", "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin", "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html", "states": [{"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}, {"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}], "supported_in_multi_actions": true, "tooltip": "", "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity", "visible_in_action_list": true}, "children": null, "context": "Keypad.4.0", "current_state": 0, "settings": {"button": {"serviceLongPress": {"entityId": "number.air_circulator_vertical_angle", "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_vertical_angle') | float(0) + (-5), state_attr('number.air_circulator_vertical_angle', 'max') | float(0)] | min, state_attr('number.air_circulator_vertical_angle', 'min') | float(0)] | max }}{% endraw %}\"}", "serviceId": "number.set_value"}, "serviceRotation": {"entityId": "", "serviceData": "", "serviceId": ""}, "serviceShortPress": {"entityId": "number.air_circulator_vertical_angle", "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_vertical_angle') | float(0) + (5), state_attr('number.air_circulator_vertical_angle', 'max') | float(0)] | min, state_attr('number.air_circulator_vertical_angle', 'min') | float(0)] | max }}{% endraw %}\"}", "serviceId": "number.set_value"}, "serviceTap": {"entityId": "", "serviceData": "", "serviceId": ""}}, "controllerType": "Keypad", "display": {"backgroundColor": "", "backgroundColorEnd": "", "buttonLabels": "{{percentage}}", "buttonTitle": "v-angle\n{{ state | int }}°", "enableServiceIndicator": true, "entityId": "number.air_circulator_vertical_angle", "iconLayout": "STANDARD", "iconSettings": "PREFER_HA", "labelFontSize": 48, "useCustomButtonLabels": true, "useCustomTitle": true, "useStateImagesForOnOffStates": true}, "rotationTickBucketSizeMs": 300, "rotationTickMultiplier": 1, "version": 8}, "states": [{"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "v-angle\n-10°", "underline": false}, {"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "v-angle\n-10°", "underline": false}]}, {"action": {"controllers": ["Keypad"], "disable_automatic_states": true, "encoder": null, "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png", "name": "Entity (custom icons)", "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin", "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html", "states": [{"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}, {"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}], "supported_in_multi_actions": true, "tooltip": "", "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity", "visible_in_action_list": true}, "children": null, "context": "Keypad.5.0", "current_state": 0, "settings": {"button": {"serviceLongPress": {"entityId": "number.air_circulator_horizontal_oscillation_angle_left", "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_horizontal_oscillation_angle_left') | float(0) + (-5), state_attr('number.air_circulator_horizontal_oscillation_angle_left', 'max') | float(0)] | min, state_attr('number.air_circulator_horizontal_oscillation_angle_left', 'min') | float(0)] | max }}{% endraw %}\"}", "serviceId": "number.set_value"}, "serviceRotation": {"entityId": "", "serviceData": "", "serviceId": ""}, "serviceShortPress": {"entityId": "number.air_circulator_horizontal_oscillation_angle_left", "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_horizontal_oscillation_angle_left') | float(0) + (5), state_attr('number.air_circulator_horizontal_oscillation_angle_left', 'max') | float(0)] | min, state_attr('number.air_circulator_horizontal_oscillation_angle_left', 'min') | float(0)] | max }}{% endraw %}\"}", "serviceId": "number.set_value"}, "serviceTap": {"entityId": "", "serviceData": "", "serviceId": ""}}, "controllerType": "Keypad", "display": {"backgroundColor": "", "backgroundColorEnd": "", "buttonLabels": "{{percentage}}", "buttonTitle": "left\n{{ state | int }}°", "enableServiceIndicator": true, "entityId": "number.air_circulator_horizontal_oscillation_angle_left", "iconLayout": "STANDARD", "iconSettings": "PREFER_HA", "labelFontSize": 48, "useCustomButtonLabels": true, "useCustomTitle": true, "useStateImagesForOnOffStates": true}, "rotationTickBucketSizeMs": 300, "rotationTickMultiplier": 1, "version": 8}, "states": [{"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "left\n-55°", "underline": false}, {"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "left\n-55°", "underline": false}]}, {"action": {"controllers": ["Keypad"], "disable_automatic_states": true, "encoder": null, "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png", "name": "Entity (custom icons)", "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin", "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html", "states": [{"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}, {"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}], "supported_in_multi_actions": true, "tooltip": "", "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity", "visible_in_action_list": true}, "children": null, "context": "Keypad.6.0", "current_state": 0, "settings": {"button": {"serviceLongPress": {"entityId": "number.air_circulator_horizontal_oscillation_angle_right", "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_horizontal_oscillation_angle_right') | float(0) + (-5), state_attr('number.air_circulator_horizontal_oscillation_angle_right', 'max') | float(0)] | min, state_attr('number.air_circulator_horizontal_oscillation_angle_right', 'min') | float(0)] | max }}{% endraw %}\"}", "serviceId": "number.set_value"}, "serviceRotation": {"entityId": "", "serviceData": "", "serviceId": ""}, "serviceShortPress": {"entityId": "number.air_circulator_horizontal_oscillation_angle_right", "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_horizontal_oscillation_angle_right') | float(0) + (5), state_attr('number.air_circulator_horizontal_oscillation_angle_right', 'max') | float(0)] | min, state_attr('number.air_circulator_horizontal_oscillation_angle_right', 'min') | float(0)] | max }}{% endraw %}\"}", "serviceId": "number.set_value"}, "serviceTap": {"entityId": "", "serviceData": "", "serviceId": ""}}, "controllerType": "Keypad", "display": {"backgroundColor": "", "backgroundColorEnd": "", "buttonLabels": "{{percentage}}", "buttonTitle": "right\n{{ state | int }}°", "enableServiceIndicator": true, "entityId": "number.air_circulator_horizontal_oscillation_angle_right", "iconLayout": "STANDARD", "iconSettings": "PREFER_HA", "labelFontSize": 48, "useCustomButtonLabels": true, "useCustomTitle": true, "useStateImagesForOnOffStates": true}, "rotationTickBucketSizeMs": 300, "rotationTickMultiplier": 1, "version": 8}, "states": [{"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "right\n-55°", "underline": false}, {"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "right\n-55°", "underline": false}]}, {"action": {"controllers": ["Keypad"], "disable_automatic_states": true, "encoder": null, "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png", "name": "Entity (custom icons)", "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin", "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html", "states": [{"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}, {"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}], "supported_in_multi_actions": true, "tooltip": "", "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity", "visible_in_action_list": true}, "children": null, "context": "Keypad.7.0", "current_state": 0, "settings": {"button": {"serviceLongPress": {"entityId": "number.air_circulator_vertical_oscillation_angle_bottom", "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_vertical_oscillation_angle_bottom') | float(0) + (-5), state_attr('number.air_circulator_vertical_oscillation_angle_bottom', 'max') | float(0)] | min, state_attr('number.air_circulator_vertical_oscillation_angle_bottom', 'min') | float(0)] | max }}{% endraw %}\"}", "serviceId": "number.set_value"}, "serviceRotation": {"entityId": "", "serviceData": "", "serviceId": ""}, "serviceShortPress": {"entityId": "number.air_circulator_vertical_oscillation_angle_bottom", "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_vertical_oscillation_angle_bottom') | float(0) + (5), state_attr('number.air_circulator_vertical_oscillation_angle_bottom', 'max') | float(0)] | min, state_attr('number.air_circulator_vertical_oscillation_angle_bottom', 'min') | float(0)] | max }}{% endraw %}\"}", "serviceId": "number.set_value"}, "serviceTap": {"entityId": "", "serviceData": "", "serviceId": ""}}, "controllerType": "Keypad", "display": {"backgroundColor": "", "backgroundColorEnd": "", "buttonLabels": "{{percentage}}", "buttonTitle": "bottom\n{{ state | int }}°", "enableServiceIndicator": true, "entityId": "number.air_circulator_vertical_oscillation_angle_bottom", "iconLayout": "STANDARD", "iconSettings": "PREFER_HA", "labelFontSize": 48, "useCustomButtonLabels": true, "useCustomTitle": true, "useStateImagesForOnOffStates": true}, "rotationTickBucketSizeMs": 300, "rotationTickMultiplier": 1, "version": 8}, "states": [{"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "bottom\n-10°", "underline": false}, {"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "bottom\n-10°", "underline": false}]}, {"action": {"controllers": ["Keypad"], "disable_automatic_states": true, "encoder": null, "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png", "name": "Entity (custom icons)", "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin", "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html", "states": [{"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}, {"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}], "supported_in_multi_actions": true, "tooltip": "", "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity", "visible_in_action_list": true}, "children": null, "context": "Keypad.8.0", "current_state": 0, "settings": {"button": {"serviceLongPress": {"entityId": "number.air_circulator_vertical_oscillation_angle_top", "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_vertical_oscillation_angle_top') | float(0) + (-5), state_attr('number.air_circulator_vertical_oscillation_angle_top', 'max') | float(0)] | min, state_attr('number.air_circulator_vertical_oscillation_angle_top', 'min') | float(0)] | max }}{% endraw %}\"}", "serviceId": "number.set_value"}, "serviceRotation": {"entityId": "", "serviceData": "", "serviceId": ""}, "serviceShortPress": {"entityId": "number.air_circulator_vertical_oscillation_angle_top", "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_vertical_oscillation_angle_top') | float(0) + (5), state_attr('number.air_circulator_vertical_oscillation_angle_top', 'max') | float(0)] | min, state_attr('number.air_circulator_vertical_oscillation_angle_top', 'min') | float(0)] | max }}{% endraw %}\"}", "serviceId": "number.set_value"}, "serviceTap": {"entityId": "", "serviceData": "", "serviceId": ""}}, "controllerType": "Keypad", "display": {"backgroundColor": "", "backgroundColorEnd": "", "buttonLabels": "{{percentage}}", "buttonTitle": "top\n{{ state | int }}°", "enableServiceIndicator": true, "entityId": "number.air_circulator_vertical_oscillation_angle_top", "iconLayout": "STANDARD", "iconSettings": "PREFER_HA", "labelFontSize": 48, "useCustomButtonLabels": true, "useCustomTitle": true, "useStateImagesForOnOffStates": true}, "rotationTickBucketSizeMs": 300, "rotationTickMultiplier": 1, "version": 8}, "states": [{"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "top\n-10°", "underline": false}, {"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "top\n-10°", "underline": false}]}, null, {"action": {"controllers": ["Keypad"], "disable_automatic_states": true, "encoder": null, "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png", "name": "Entity (custom icons)", "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin", "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html", "states": [{"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}, {"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}], "supported_in_multi_actions": true, "tooltip": "", "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity", "visible_in_action_list": true}, "children": null, "context": "Keypad.10.0", "current_state": 1, "settings": {"button": {"serviceLongPress": {"entityId": "fan.tower_fan", "serviceData": "", "serviceId": "fan.decrease_speed"}, "serviceRotation": {"entityId": "", "serviceData": "", "serviceId": ""}, "serviceShortPress": {"entityId": "fan.tower_fan", "serviceData": "", "serviceId": "fan.increase_speed"}, "serviceTap": {"entityId": "", "serviceData": "", "serviceId": ""}}, "controllerType": "Keypad", "display": {"backgroundColor": "", "backgroundColorEnd": "", "buttonLabels": "{{percentage}}", "buttonTitle": "tower\n{% if state == 'on' %}{{ percentage }}%{% else %}off{% endif %}", "enableServiceIndicator": true, "entityId": "fan.tower_fan", "iconLayout": "STANDARD", "iconSettings": "PREFER_HA", "labelFontSize": 48, "useCustomButtonLabels": true, "useCustomTitle": true, "useStateImagesForOnOffStates": true}, "rotationTickBucketSizeMs": 300, "rotationTickMultiplier": 1, "version": 8}, "states": [{"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "tower\n25%", "underline": false}, {"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "1.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "tower\n25%", "underline": false}]}, {"action": {"controllers": ["Keypad"], "disable_automatic_states": true, "encoder": null, "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png", "name": "Entity (custom icons)", "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin", "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html", "states": [{"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}, {"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}], "supported_in_multi_actions": true, "tooltip": "", "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity", "visible_in_action_list": true}, "children": null, "context": "Keypad.11.0", "current_state": 0, "settings": {"button": {"serviceLongPress": {"entityId": "fan.tower_fan", "serviceData": "{\"oscillating\": false}", "serviceId": "fan.oscillate"}, "serviceRotation": {"entityId": "", "serviceData": "", "serviceId": ""}, "serviceShortPress": {"entityId": "fan.tower_fan", "serviceData": "{\"oscillating\": true}", "serviceId": "fan.oscillate"}, "serviceTap": {"entityId": "", "serviceData": "", "serviceId": ""}}, "controllerType": "Keypad", "display": {"backgroundColor": "", "backgroundColorEnd": "", "buttonLabels": "{{percentage}}", "buttonTitle": "rotate\n{% if oscillating %}on{% else %}off{% endif %}", "enableServiceIndicator": true, "entityId": "fan.tower_fan", "iconLayout": "STANDARD", "iconSettings": "PREFER_HA", "labelFontSize": 48, "useCustomButtonLabels": true, "useCustomTitle": true, "useStateImagesForOnOffStates": true}, "rotationTickBucketSizeMs": 300, "rotationTickMultiplier": 1, "version": 8}, "states": [{"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "rotate", "underline": false}, {"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "1.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "rotate", "underline": false}]}, {"action": {"controllers": ["Keypad"], "disable_automatic_states": true, "encoder": null, "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png", "name": "Entity (custom icons)", "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin", "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html", "states": [{"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}, {"alignment": "bottom", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png", "image_scale": 100, "name": "", "show": true, "size": 9, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}], "supported_in_multi_actions": true, "tooltip": "", "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity", "visible_in_action_list": true}, "children": null, "context": "Keypad.12.0", "current_state": 0, "settings": {"button": {"serviceLongPress": {"entityId": "number.tower_fan_oscillation_angle", "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.tower_fan_oscillation_angle') | float(0) + (-30), state_attr('number.tower_fan_oscillation_angle', 'max') | float(0)] | min, state_attr('number.tower_fan_oscillation_angle', 'min') | float(0)] | max }}{% endraw %}\"}", "serviceId": "number.set_value"}, "serviceRotation": {"entityId": "", "serviceData": "", "serviceId": ""}, "serviceShortPress": {"entityId": "number.tower_fan_oscillation_angle", "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.tower_fan_oscillation_angle') | float(0) + (30), state_attr('number.tower_fan_oscillation_angle', 'max') | float(0)] | min, state_attr('number.tower_fan_oscillation_angle', 'min') | float(0)] | max }}{% endraw %}\"}", "serviceId": "number.set_value"}, "serviceTap": {"entityId": "", "serviceData": "", "serviceId": ""}}, "controllerType": "Keypad", "display": {"backgroundColor": "", "backgroundColorEnd": "", "buttonLabels": "{{percentage}}", "buttonTitle": "angle\n{{ state | int }}°", "enableServiceIndicator": true, "entityId": "number.tower_fan_oscillation_angle", "iconLayout": "STANDARD", "iconSettings": "PREFER_HA", "labelFontSize": 48, "useCustomButtonLabels": true, "useCustomTitle": true, "useStateImagesForOnOffStates": true}, "rotationTickBucketSizeMs": 300, "rotationTickMultiplier": 1, "version": 8}, "states": [{"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "angle\n60°", "underline": false}, {"alignment": "top", "background_colour": "#17191e", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "0.svg", "image_scale": 100, "name": "", "show": true, "size": 13, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "angle\n60°", "underline": false}]}, null, {"action": {"controllers": ["Keypad", "Encoder"], "disable_automatic_states": false, "encoder": null, "icon": "plugins/com.amansprojects.starterpack.sdPlugin/icons/switchProfile.png", "name": "Switch Profile", "plugin": "com.amansprojects.starterpack.sdPlugin", "property_inspector": "plugins/com.amansprojects.starterpack.sdPlugin/propertyInspector/switchProfile.html", "states": [{"alignment": "middle", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/com.amansprojects.starterpack.sdPlugin/icons/switchProfile.png", "image_scale": 100, "name": "", "show": true, "size": 16, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}], "supported_in_multi_actions": true, "tooltip": "Switch the selected profile", "uuid": "com.amansprojects.starterpack.switchprofile", "visible_in_action_list": true}, "children": null, "context": "Keypad.14.0", "current_state": 0, "settings": {"anticlockwise": "Default", "clockwise": "Default", "device": "sd-A7FZA6061L9HLX", "profile": "HA"}, "states": [{"alignment": "middle", "background_colour": "#000000", "colour": "#FFFFFF", "family": "Liberation Sans", "image": "plugins/com.amansprojects.starterpack.sdPlugin/icons/switchProfile.png", "image_scale": 100, "name": "", "show": true, "size": 16, "stroke_colour": "#000000", "stroke_size": 3, "style": "Regular", "text": "", "underline": false}]}], "sliders": []}
+{
+  "infobars": [],
+  "keys": [
+    {
+      "action": {
+        "controllers": ["Keypad"],
+        "disable_automatic_states": true,
+        "encoder": null,
+        "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png",
+        "name": "Entity (custom icons)",
+        "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin",
+        "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html",
+        "states": [
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          },
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          }
+        ],
+        "supported_in_multi_actions": true,
+        "tooltip": "",
+        "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity",
+        "visible_in_action_list": true
+      },
+      "children": null,
+      "context": "Keypad.0.0",
+      "current_state": 1,
+      "settings": {
+        "button": {
+          "serviceLongPress": {
+            "entityId": "fan.air_circulator",
+            "serviceData": "",
+            "serviceId": "fan.decrease_speed"
+          },
+          "serviceRotation": {
+            "entityId": "",
+            "serviceData": "",
+            "serviceId": ""
+          },
+          "serviceShortPress": {
+            "entityId": "fan.air_circulator",
+            "serviceData": "",
+            "serviceId": "fan.increase_speed"
+          },
+          "serviceTap": { "entityId": "", "serviceData": "", "serviceId": "" }
+        },
+        "controllerType": "Keypad",
+        "display": {
+          "backgroundColor": "",
+          "backgroundColorEnd": "",
+          "buttonLabels": "{{percentage}}",
+          "buttonTitle": "circulator\n{% if state == 'on' %}{{ percentage }}%{% else %}off{% endif %}",
+          "enableServiceIndicator": true,
+          "entityId": "fan.air_circulator",
+          "iconLayout": "STANDARD",
+          "iconSettings": "PREFER_HA",
+          "labelFontSize": 48,
+          "useCustomButtonLabels": true,
+          "useCustomTitle": true,
+          "useStateImagesForOnOffStates": true
+        },
+        "rotationTickBucketSizeMs": 300,
+        "rotationTickMultiplier": 1,
+        "version": 8
+      },
+      "states": [
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "circulator\n25%",
+          "underline": false
+        },
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "1.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "circulator\n25%",
+          "underline": false
+        }
+      ]
+    },
+    {
+      "action": {
+        "controllers": ["Keypad"],
+        "disable_automatic_states": true,
+        "encoder": null,
+        "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png",
+        "name": "Entity (custom icons)",
+        "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin",
+        "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html",
+        "states": [
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          },
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          }
+        ],
+        "supported_in_multi_actions": true,
+        "tooltip": "",
+        "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity",
+        "visible_in_action_list": true
+      },
+      "children": null,
+      "context": "Keypad.1.0",
+      "current_state": 0,
+      "settings": {
+        "button": {
+          "serviceLongPress": {},
+          "serviceRotation": {
+            "entityId": "",
+            "serviceData": "",
+            "serviceId": ""
+          },
+          "serviceShortPress": {
+            "entityId": "switch.air_circulator_horizontal_oscillation",
+            "serviceData": "",
+            "serviceId": "switch.toggle"
+          },
+          "serviceTap": { "entityId": "", "serviceData": "", "serviceId": "" }
+        },
+        "controllerType": "Keypad",
+        "display": {
+          "backgroundColor": "",
+          "backgroundColorEnd": "",
+          "buttonLabels": "{{percentage}}",
+          "buttonTitle": "rotate\n{{ state }}",
+          "enableServiceIndicator": true,
+          "entityId": "switch.air_circulator_horizontal_oscillation",
+          "iconLayout": "STANDARD",
+          "iconSettings": "PREFER_HA",
+          "labelFontSize": 48,
+          "useCustomButtonLabels": true,
+          "useCustomTitle": true,
+          "useStateImagesForOnOffStates": true
+        },
+        "rotationTickBucketSizeMs": 300,
+        "rotationTickMultiplier": 1,
+        "version": 8
+      },
+      "states": [
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "rotate",
+          "underline": false
+        },
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "1.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "rotate",
+          "underline": false
+        }
+      ]
+    },
+    {
+      "action": {
+        "controllers": ["Keypad"],
+        "disable_automatic_states": true,
+        "encoder": null,
+        "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png",
+        "name": "Entity (custom icons)",
+        "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin",
+        "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html",
+        "states": [
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          },
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          }
+        ],
+        "supported_in_multi_actions": true,
+        "tooltip": "",
+        "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity",
+        "visible_in_action_list": true
+      },
+      "children": null,
+      "context": "Keypad.2.0",
+      "current_state": 0,
+      "settings": {
+        "button": {
+          "serviceLongPress": {},
+          "serviceRotation": {
+            "entityId": "",
+            "serviceData": "",
+            "serviceId": ""
+          },
+          "serviceShortPress": {
+            "entityId": "switch.air_circulator_vertical_oscillation",
+            "serviceData": "",
+            "serviceId": "switch.toggle"
+          },
+          "serviceTap": { "entityId": "", "serviceData": "", "serviceId": "" }
+        },
+        "controllerType": "Keypad",
+        "display": {
+          "backgroundColor": "",
+          "backgroundColorEnd": "",
+          "buttonLabels": "{{percentage}}",
+          "buttonTitle": "up/down\n{{ state }}",
+          "enableServiceIndicator": true,
+          "entityId": "switch.air_circulator_vertical_oscillation",
+          "iconLayout": "STANDARD",
+          "iconSettings": "PREFER_HA",
+          "labelFontSize": 48,
+          "useCustomButtonLabels": true,
+          "useCustomTitle": true,
+          "useStateImagesForOnOffStates": true
+        },
+        "rotationTickBucketSizeMs": 300,
+        "rotationTickMultiplier": 1,
+        "version": 8
+      },
+      "states": [
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "up/down",
+          "underline": false
+        },
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "1.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "up/down",
+          "underline": false
+        }
+      ]
+    },
+    {
+      "action": {
+        "controllers": ["Keypad"],
+        "disable_automatic_states": true,
+        "encoder": null,
+        "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png",
+        "name": "Entity (custom icons)",
+        "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin",
+        "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html",
+        "states": [
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          },
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          }
+        ],
+        "supported_in_multi_actions": true,
+        "tooltip": "",
+        "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity",
+        "visible_in_action_list": true
+      },
+      "children": null,
+      "context": "Keypad.3.0",
+      "current_state": 0,
+      "settings": {
+        "button": {
+          "serviceLongPress": {
+            "entityId": "number.air_circulator_horizontal_angle",
+            "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_horizontal_angle') | float(0) + (-5), state_attr('number.air_circulator_horizontal_angle', 'max') | float(0)] | min, state_attr('number.air_circulator_horizontal_angle', 'min') | float(0)] | max }}{% endraw %}\"}",
+            "serviceId": "number.set_value"
+          },
+          "serviceRotation": {
+            "entityId": "",
+            "serviceData": "",
+            "serviceId": ""
+          },
+          "serviceShortPress": {
+            "entityId": "number.air_circulator_horizontal_angle",
+            "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_horizontal_angle') | float(0) + (5), state_attr('number.air_circulator_horizontal_angle', 'max') | float(0)] | min, state_attr('number.air_circulator_horizontal_angle', 'min') | float(0)] | max }}{% endraw %}\"}",
+            "serviceId": "number.set_value"
+          },
+          "serviceTap": { "entityId": "", "serviceData": "", "serviceId": "" }
+        },
+        "controllerType": "Keypad",
+        "display": {
+          "backgroundColor": "",
+          "backgroundColorEnd": "",
+          "buttonLabels": "{{percentage}}",
+          "buttonTitle": "h-angle\n{{ state | int }}°",
+          "enableServiceIndicator": true,
+          "entityId": "number.air_circulator_horizontal_angle",
+          "iconLayout": "STANDARD",
+          "iconSettings": "PREFER_HA",
+          "labelFontSize": 48,
+          "useCustomButtonLabels": true,
+          "useCustomTitle": true,
+          "useStateImagesForOnOffStates": true
+        },
+        "rotationTickBucketSizeMs": 300,
+        "rotationTickMultiplier": 1,
+        "version": 8
+      },
+      "states": [
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "h-angle\n-55°",
+          "underline": false
+        },
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "h-angle\n-55°",
+          "underline": false
+        }
+      ]
+    },
+    {
+      "action": {
+        "controllers": ["Keypad"],
+        "disable_automatic_states": true,
+        "encoder": null,
+        "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png",
+        "name": "Entity (custom icons)",
+        "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin",
+        "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html",
+        "states": [
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          },
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          }
+        ],
+        "supported_in_multi_actions": true,
+        "tooltip": "",
+        "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity",
+        "visible_in_action_list": true
+      },
+      "children": null,
+      "context": "Keypad.4.0",
+      "current_state": 0,
+      "settings": {
+        "button": {
+          "serviceLongPress": {
+            "entityId": "number.air_circulator_vertical_angle",
+            "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_vertical_angle') | float(0) + (-5), state_attr('number.air_circulator_vertical_angle', 'max') | float(0)] | min, state_attr('number.air_circulator_vertical_angle', 'min') | float(0)] | max }}{% endraw %}\"}",
+            "serviceId": "number.set_value"
+          },
+          "serviceRotation": {
+            "entityId": "",
+            "serviceData": "",
+            "serviceId": ""
+          },
+          "serviceShortPress": {
+            "entityId": "number.air_circulator_vertical_angle",
+            "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_vertical_angle') | float(0) + (5), state_attr('number.air_circulator_vertical_angle', 'max') | float(0)] | min, state_attr('number.air_circulator_vertical_angle', 'min') | float(0)] | max }}{% endraw %}\"}",
+            "serviceId": "number.set_value"
+          },
+          "serviceTap": { "entityId": "", "serviceData": "", "serviceId": "" }
+        },
+        "controllerType": "Keypad",
+        "display": {
+          "backgroundColor": "",
+          "backgroundColorEnd": "",
+          "buttonLabels": "{{percentage}}",
+          "buttonTitle": "v-angle\n{{ state | int }}°",
+          "enableServiceIndicator": true,
+          "entityId": "number.air_circulator_vertical_angle",
+          "iconLayout": "STANDARD",
+          "iconSettings": "PREFER_HA",
+          "labelFontSize": 48,
+          "useCustomButtonLabels": true,
+          "useCustomTitle": true,
+          "useStateImagesForOnOffStates": true
+        },
+        "rotationTickBucketSizeMs": 300,
+        "rotationTickMultiplier": 1,
+        "version": 8
+      },
+      "states": [
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "v-angle\n-10°",
+          "underline": false
+        },
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "v-angle\n-10°",
+          "underline": false
+        }
+      ]
+    },
+    {
+      "action": {
+        "controllers": ["Keypad"],
+        "disable_automatic_states": true,
+        "encoder": null,
+        "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png",
+        "name": "Entity (custom icons)",
+        "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin",
+        "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html",
+        "states": [
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          },
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          }
+        ],
+        "supported_in_multi_actions": true,
+        "tooltip": "",
+        "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity",
+        "visible_in_action_list": true
+      },
+      "children": null,
+      "context": "Keypad.5.0",
+      "current_state": 0,
+      "settings": {
+        "button": {
+          "serviceLongPress": {
+            "entityId": "number.air_circulator_horizontal_oscillation_angle_left",
+            "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_horizontal_oscillation_angle_left') | float(0) + (-5), state_attr('number.air_circulator_horizontal_oscillation_angle_left', 'max') | float(0)] | min, state_attr('number.air_circulator_horizontal_oscillation_angle_left', 'min') | float(0)] | max }}{% endraw %}\"}",
+            "serviceId": "number.set_value"
+          },
+          "serviceRotation": {
+            "entityId": "",
+            "serviceData": "",
+            "serviceId": ""
+          },
+          "serviceShortPress": {
+            "entityId": "number.air_circulator_horizontal_oscillation_angle_left",
+            "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_horizontal_oscillation_angle_left') | float(0) + (5), state_attr('number.air_circulator_horizontal_oscillation_angle_left', 'max') | float(0)] | min, state_attr('number.air_circulator_horizontal_oscillation_angle_left', 'min') | float(0)] | max }}{% endraw %}\"}",
+            "serviceId": "number.set_value"
+          },
+          "serviceTap": { "entityId": "", "serviceData": "", "serviceId": "" }
+        },
+        "controllerType": "Keypad",
+        "display": {
+          "backgroundColor": "",
+          "backgroundColorEnd": "",
+          "buttonLabels": "{{percentage}}",
+          "buttonTitle": "left\n{{ state | int }}°",
+          "enableServiceIndicator": true,
+          "entityId": "number.air_circulator_horizontal_oscillation_angle_left",
+          "iconLayout": "STANDARD",
+          "iconSettings": "PREFER_HA",
+          "labelFontSize": 48,
+          "useCustomButtonLabels": true,
+          "useCustomTitle": true,
+          "useStateImagesForOnOffStates": true
+        },
+        "rotationTickBucketSizeMs": 300,
+        "rotationTickMultiplier": 1,
+        "version": 8
+      },
+      "states": [
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "left\n-55°",
+          "underline": false
+        },
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "left\n-55°",
+          "underline": false
+        }
+      ]
+    },
+    {
+      "action": {
+        "controllers": ["Keypad"],
+        "disable_automatic_states": true,
+        "encoder": null,
+        "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png",
+        "name": "Entity (custom icons)",
+        "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin",
+        "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html",
+        "states": [
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          },
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          }
+        ],
+        "supported_in_multi_actions": true,
+        "tooltip": "",
+        "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity",
+        "visible_in_action_list": true
+      },
+      "children": null,
+      "context": "Keypad.6.0",
+      "current_state": 0,
+      "settings": {
+        "button": {
+          "serviceLongPress": {
+            "entityId": "number.air_circulator_horizontal_oscillation_angle_right",
+            "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_horizontal_oscillation_angle_right') | float(0) + (-5), state_attr('number.air_circulator_horizontal_oscillation_angle_right', 'max') | float(0)] | min, state_attr('number.air_circulator_horizontal_oscillation_angle_right', 'min') | float(0)] | max }}{% endraw %}\"}",
+            "serviceId": "number.set_value"
+          },
+          "serviceRotation": {
+            "entityId": "",
+            "serviceData": "",
+            "serviceId": ""
+          },
+          "serviceShortPress": {
+            "entityId": "number.air_circulator_horizontal_oscillation_angle_right",
+            "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_horizontal_oscillation_angle_right') | float(0) + (5), state_attr('number.air_circulator_horizontal_oscillation_angle_right', 'max') | float(0)] | min, state_attr('number.air_circulator_horizontal_oscillation_angle_right', 'min') | float(0)] | max }}{% endraw %}\"}",
+            "serviceId": "number.set_value"
+          },
+          "serviceTap": { "entityId": "", "serviceData": "", "serviceId": "" }
+        },
+        "controllerType": "Keypad",
+        "display": {
+          "backgroundColor": "",
+          "backgroundColorEnd": "",
+          "buttonLabels": "{{percentage}}",
+          "buttonTitle": "right\n{{ state | int }}°",
+          "enableServiceIndicator": true,
+          "entityId": "number.air_circulator_horizontal_oscillation_angle_right",
+          "iconLayout": "STANDARD",
+          "iconSettings": "PREFER_HA",
+          "labelFontSize": 48,
+          "useCustomButtonLabels": true,
+          "useCustomTitle": true,
+          "useStateImagesForOnOffStates": true
+        },
+        "rotationTickBucketSizeMs": 300,
+        "rotationTickMultiplier": 1,
+        "version": 8
+      },
+      "states": [
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "right\n-55°",
+          "underline": false
+        },
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "right\n-55°",
+          "underline": false
+        }
+      ]
+    },
+    {
+      "action": {
+        "controllers": ["Keypad"],
+        "disable_automatic_states": true,
+        "encoder": null,
+        "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png",
+        "name": "Entity (custom icons)",
+        "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin",
+        "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html",
+        "states": [
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          },
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          }
+        ],
+        "supported_in_multi_actions": true,
+        "tooltip": "",
+        "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity",
+        "visible_in_action_list": true
+      },
+      "children": null,
+      "context": "Keypad.7.0",
+      "current_state": 0,
+      "settings": {
+        "button": {
+          "serviceLongPress": {
+            "entityId": "number.air_circulator_vertical_oscillation_angle_bottom",
+            "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_vertical_oscillation_angle_bottom') | float(0) + (-5), state_attr('number.air_circulator_vertical_oscillation_angle_bottom', 'max') | float(0)] | min, state_attr('number.air_circulator_vertical_oscillation_angle_bottom', 'min') | float(0)] | max }}{% endraw %}\"}",
+            "serviceId": "number.set_value"
+          },
+          "serviceRotation": {
+            "entityId": "",
+            "serviceData": "",
+            "serviceId": ""
+          },
+          "serviceShortPress": {
+            "entityId": "number.air_circulator_vertical_oscillation_angle_bottom",
+            "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_vertical_oscillation_angle_bottom') | float(0) + (5), state_attr('number.air_circulator_vertical_oscillation_angle_bottom', 'max') | float(0)] | min, state_attr('number.air_circulator_vertical_oscillation_angle_bottom', 'min') | float(0)] | max }}{% endraw %}\"}",
+            "serviceId": "number.set_value"
+          },
+          "serviceTap": { "entityId": "", "serviceData": "", "serviceId": "" }
+        },
+        "controllerType": "Keypad",
+        "display": {
+          "backgroundColor": "",
+          "backgroundColorEnd": "",
+          "buttonLabels": "{{percentage}}",
+          "buttonTitle": "bottom\n{{ state | int }}°",
+          "enableServiceIndicator": true,
+          "entityId": "number.air_circulator_vertical_oscillation_angle_bottom",
+          "iconLayout": "STANDARD",
+          "iconSettings": "PREFER_HA",
+          "labelFontSize": 48,
+          "useCustomButtonLabels": true,
+          "useCustomTitle": true,
+          "useStateImagesForOnOffStates": true
+        },
+        "rotationTickBucketSizeMs": 300,
+        "rotationTickMultiplier": 1,
+        "version": 8
+      },
+      "states": [
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "bottom\n-10°",
+          "underline": false
+        },
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "bottom\n-10°",
+          "underline": false
+        }
+      ]
+    },
+    {
+      "action": {
+        "controllers": ["Keypad"],
+        "disable_automatic_states": true,
+        "encoder": null,
+        "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png",
+        "name": "Entity (custom icons)",
+        "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin",
+        "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html",
+        "states": [
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          },
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          }
+        ],
+        "supported_in_multi_actions": true,
+        "tooltip": "",
+        "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity",
+        "visible_in_action_list": true
+      },
+      "children": null,
+      "context": "Keypad.8.0",
+      "current_state": 0,
+      "settings": {
+        "button": {
+          "serviceLongPress": {
+            "entityId": "number.air_circulator_vertical_oscillation_angle_top",
+            "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_vertical_oscillation_angle_top') | float(0) + (-5), state_attr('number.air_circulator_vertical_oscillation_angle_top', 'max') | float(0)] | min, state_attr('number.air_circulator_vertical_oscillation_angle_top', 'min') | float(0)] | max }}{% endraw %}\"}",
+            "serviceId": "number.set_value"
+          },
+          "serviceRotation": {
+            "entityId": "",
+            "serviceData": "",
+            "serviceId": ""
+          },
+          "serviceShortPress": {
+            "entityId": "number.air_circulator_vertical_oscillation_angle_top",
+            "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.air_circulator_vertical_oscillation_angle_top') | float(0) + (5), state_attr('number.air_circulator_vertical_oscillation_angle_top', 'max') | float(0)] | min, state_attr('number.air_circulator_vertical_oscillation_angle_top', 'min') | float(0)] | max }}{% endraw %}\"}",
+            "serviceId": "number.set_value"
+          },
+          "serviceTap": { "entityId": "", "serviceData": "", "serviceId": "" }
+        },
+        "controllerType": "Keypad",
+        "display": {
+          "backgroundColor": "",
+          "backgroundColorEnd": "",
+          "buttonLabels": "{{percentage}}",
+          "buttonTitle": "top\n{{ state | int }}°",
+          "enableServiceIndicator": true,
+          "entityId": "number.air_circulator_vertical_oscillation_angle_top",
+          "iconLayout": "STANDARD",
+          "iconSettings": "PREFER_HA",
+          "labelFontSize": 48,
+          "useCustomButtonLabels": true,
+          "useCustomTitle": true,
+          "useStateImagesForOnOffStates": true
+        },
+        "rotationTickBucketSizeMs": 300,
+        "rotationTickMultiplier": 1,
+        "version": 8
+      },
+      "states": [
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "top\n-10°",
+          "underline": false
+        },
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "top\n-10°",
+          "underline": false
+        }
+      ]
+    },
+    null,
+    {
+      "action": {
+        "controllers": ["Keypad"],
+        "disable_automatic_states": true,
+        "encoder": null,
+        "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png",
+        "name": "Entity (custom icons)",
+        "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin",
+        "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html",
+        "states": [
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          },
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          }
+        ],
+        "supported_in_multi_actions": true,
+        "tooltip": "",
+        "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity",
+        "visible_in_action_list": true
+      },
+      "children": null,
+      "context": "Keypad.10.0",
+      "current_state": 1,
+      "settings": {
+        "button": {
+          "serviceLongPress": {
+            "entityId": "fan.tower_fan",
+            "serviceData": "",
+            "serviceId": "fan.decrease_speed"
+          },
+          "serviceRotation": {
+            "entityId": "",
+            "serviceData": "",
+            "serviceId": ""
+          },
+          "serviceShortPress": {
+            "entityId": "fan.tower_fan",
+            "serviceData": "",
+            "serviceId": "fan.increase_speed"
+          },
+          "serviceTap": { "entityId": "", "serviceData": "", "serviceId": "" }
+        },
+        "controllerType": "Keypad",
+        "display": {
+          "backgroundColor": "",
+          "backgroundColorEnd": "",
+          "buttonLabels": "{{percentage}}",
+          "buttonTitle": "tower\n{% if state == 'on' %}{{ percentage }}%{% else %}off{% endif %}",
+          "enableServiceIndicator": true,
+          "entityId": "fan.tower_fan",
+          "iconLayout": "STANDARD",
+          "iconSettings": "PREFER_HA",
+          "labelFontSize": 48,
+          "useCustomButtonLabels": true,
+          "useCustomTitle": true,
+          "useStateImagesForOnOffStates": true
+        },
+        "rotationTickBucketSizeMs": 300,
+        "rotationTickMultiplier": 1,
+        "version": 8
+      },
+      "states": [
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "tower\n25%",
+          "underline": false
+        },
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "1.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "tower\n25%",
+          "underline": false
+        }
+      ]
+    },
+    {
+      "action": {
+        "controllers": ["Keypad"],
+        "disable_automatic_states": true,
+        "encoder": null,
+        "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png",
+        "name": "Entity (custom icons)",
+        "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin",
+        "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html",
+        "states": [
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          },
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          }
+        ],
+        "supported_in_multi_actions": true,
+        "tooltip": "",
+        "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity",
+        "visible_in_action_list": true
+      },
+      "children": null,
+      "context": "Keypad.11.0",
+      "current_state": 0,
+      "settings": {
+        "button": {
+          "serviceLongPress": {
+            "entityId": "fan.tower_fan",
+            "serviceData": "{\"oscillating\": false}",
+            "serviceId": "fan.oscillate"
+          },
+          "serviceRotation": {
+            "entityId": "",
+            "serviceData": "",
+            "serviceId": ""
+          },
+          "serviceShortPress": {
+            "entityId": "fan.tower_fan",
+            "serviceData": "{\"oscillating\": true}",
+            "serviceId": "fan.oscillate"
+          },
+          "serviceTap": { "entityId": "", "serviceData": "", "serviceId": "" }
+        },
+        "controllerType": "Keypad",
+        "display": {
+          "backgroundColor": "",
+          "backgroundColorEnd": "",
+          "buttonLabels": "{{percentage}}",
+          "buttonTitle": "rotate\n{% if oscillating %}on{% else %}off{% endif %}",
+          "enableServiceIndicator": true,
+          "entityId": "fan.tower_fan",
+          "iconLayout": "STANDARD",
+          "iconSettings": "PREFER_HA",
+          "labelFontSize": 48,
+          "useCustomButtonLabels": true,
+          "useCustomTitle": true,
+          "useStateImagesForOnOffStates": true
+        },
+        "rotationTickBucketSizeMs": 300,
+        "rotationTickMultiplier": 1,
+        "version": 8
+      },
+      "states": [
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "rotate",
+          "underline": false
+        },
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "1.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "rotate",
+          "underline": false
+        }
+      ]
+    },
+    {
+      "action": {
+        "controllers": ["Keypad"],
+        "disable_automatic_states": true,
+        "encoder": null,
+        "icon": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/actionImage@2x.png",
+        "name": "Entity (custom icons)",
+        "plugin": "de.perdoctus.streamdeck.homeassistant.sdPlugin",
+        "property_inspector": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/pi.html",
+        "states": [
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-off@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          },
+          {
+            "alignment": "bottom",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/de.perdoctus.streamdeck.homeassistant.sdPlugin/images/ha-button-on@2x.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 9,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          }
+        ],
+        "supported_in_multi_actions": true,
+        "tooltip": "",
+        "uuid": "de.perdoctus.streamdeck.homeassistant.dual-state-entity",
+        "visible_in_action_list": true
+      },
+      "children": null,
+      "context": "Keypad.12.0",
+      "current_state": 0,
+      "settings": {
+        "button": {
+          "serviceLongPress": {
+            "entityId": "number.tower_fan_oscillation_angle",
+            "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.tower_fan_oscillation_angle') | float(0) + (-30), state_attr('number.tower_fan_oscillation_angle', 'max') | float(0)] | min, state_attr('number.tower_fan_oscillation_angle', 'min') | float(0)] | max }}{% endraw %}\"}",
+            "serviceId": "number.set_value"
+          },
+          "serviceRotation": {
+            "entityId": "",
+            "serviceData": "",
+            "serviceId": ""
+          },
+          "serviceShortPress": {
+            "entityId": "number.tower_fan_oscillation_angle",
+            "serviceData": "{\"value\": \"{% raw %}{{ [[states('number.tower_fan_oscillation_angle') | float(0) + (30), state_attr('number.tower_fan_oscillation_angle', 'max') | float(0)] | min, state_attr('number.tower_fan_oscillation_angle', 'min') | float(0)] | max }}{% endraw %}\"}",
+            "serviceId": "number.set_value"
+          },
+          "serviceTap": { "entityId": "", "serviceData": "", "serviceId": "" }
+        },
+        "controllerType": "Keypad",
+        "display": {
+          "backgroundColor": "",
+          "backgroundColorEnd": "",
+          "buttonLabels": "{{percentage}}",
+          "buttonTitle": "angle\n{{ state | int }}°",
+          "enableServiceIndicator": true,
+          "entityId": "number.tower_fan_oscillation_angle",
+          "iconLayout": "STANDARD",
+          "iconSettings": "PREFER_HA",
+          "labelFontSize": 48,
+          "useCustomButtonLabels": true,
+          "useCustomTitle": true,
+          "useStateImagesForOnOffStates": true
+        },
+        "rotationTickBucketSizeMs": 300,
+        "rotationTickMultiplier": 1,
+        "version": 8
+      },
+      "states": [
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "angle\n60°",
+          "underline": false
+        },
+        {
+          "alignment": "top",
+          "background_colour": "#17191e",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "0.svg",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 13,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "angle\n60°",
+          "underline": false
+        }
+      ]
+    },
+    null,
+    {
+      "action": {
+        "controllers": ["Keypad", "Encoder"],
+        "disable_automatic_states": false,
+        "encoder": null,
+        "icon": "plugins/com.amansprojects.starterpack.sdPlugin/icons/switchProfile.png",
+        "name": "Switch Profile",
+        "plugin": "com.amansprojects.starterpack.sdPlugin",
+        "property_inspector": "plugins/com.amansprojects.starterpack.sdPlugin/propertyInspector/switchProfile.html",
+        "states": [
+          {
+            "alignment": "middle",
+            "background_colour": "#000000",
+            "colour": "#FFFFFF",
+            "family": "Liberation Sans",
+            "image": "plugins/com.amansprojects.starterpack.sdPlugin/icons/switchProfile.png",
+            "image_scale": 100,
+            "name": "",
+            "show": true,
+            "size": 16,
+            "stroke_colour": "#000000",
+            "stroke_size": 3,
+            "style": "Regular",
+            "text": "",
+            "underline": false
+          }
+        ],
+        "supported_in_multi_actions": true,
+        "tooltip": "Switch the selected profile",
+        "uuid": "com.amansprojects.starterpack.switchprofile",
+        "visible_in_action_list": true
+      },
+      "children": null,
+      "context": "Keypad.14.0",
+      "current_state": 0,
+      "settings": {
+        "anticlockwise": "Default",
+        "clockwise": "Default",
+        "device": "sd-A7FZA6061L9HLX",
+        "profile": "HA"
+      },
+      "states": [
+        {
+          "alignment": "middle",
+          "background_colour": "#000000",
+          "colour": "#FFFFFF",
+          "family": "Liberation Sans",
+          "image": "plugins/com.amansprojects.starterpack.sdPlugin/icons/switchProfile.png",
+          "image_scale": 100,
+          "name": "",
+          "show": true,
+          "size": 16,
+          "stroke_colour": "#000000",
+          "stroke_size": 3,
+          "style": "Regular",
+          "text": "",
+          "underline": false
+        }
+      ]
+    }
+  ],
+  "sliders": []
+}
+

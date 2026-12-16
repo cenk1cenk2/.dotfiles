@@ -19,9 +19,7 @@
       "Icon": "icons/notify",
       "Tooltip": "Open the notification panel; hold to toggle do-not-disturb.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/notify",
@@ -41,9 +39,7 @@
       "Icon": "icons/sensors",
       "Tooltip": "Live CPU, temperature or GPU chart; opens its monitor.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/sensors",
@@ -58,9 +54,7 @@
       "Icon": "icons/uptime",
       "Tooltip": "How long the system has been up.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/uptime",
@@ -75,9 +69,7 @@
       "Icon": "icons/uptime",
       "Tooltip": "Stopwatch: tap to start or pause, hold to reset.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/uptime",

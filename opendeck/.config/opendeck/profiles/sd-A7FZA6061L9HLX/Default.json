@@ -3,10 +3,7 @@
   "keys": [
     {
       "action": {
-        "controllers": [
-          "Keypad",
-          "Encoder"
-        ],
+        "controllers": ["Keypad", "Encoder"],
         "disable_automatic_states": false,
         "encoder": null,
         "icon": "plugins/me.amankhanna.oadesktopentry.sdPlugin/icon.png",
@@ -63,10 +60,7 @@
     },
     {
       "action": {
-        "controllers": [
-          "Keypad",
-          "Encoder"
-        ],
+        "controllers": ["Keypad", "Encoder"],
         "disable_automatic_states": false,
         "encoder": null,
         "icon": "plugins/me.amankhanna.oadesktopentry.sdPlugin/icon.png",
@@ -123,10 +117,7 @@
     },
     {
       "action": {
-        "controllers": [
-          "Keypad",
-          "Encoder"
-        ],
+        "controllers": ["Keypad", "Encoder"],
         "disable_automatic_states": false,
         "encoder": null,
         "icon": "plugins/me.amankhanna.oadesktopentry.sdPlugin/icon.png",
@@ -183,10 +174,7 @@
     },
     {
       "action": {
-        "controllers": [
-          "Keypad",
-          "Encoder"
-        ],
+        "controllers": ["Keypad", "Encoder"],
         "disable_automatic_states": false,
         "encoder": null,
         "icon": "plugins/me.amankhanna.oadesktopentry.sdPlugin/icon.png",
@@ -243,10 +231,7 @@
     },
     {
       "action": {
-        "controllers": [
-          "Keypad",
-          "Encoder"
-        ],
+        "controllers": ["Keypad", "Encoder"],
         "disable_automatic_states": false,
         "encoder": null,
         "icon": "plugins/me.amankhanna.oadesktopentry.sdPlugin/icon.png",
@@ -303,10 +288,7 @@
     },
     {
       "action": {
-        "controllers": [
-          "Keypad",
-          "Encoder"
-        ],
+        "controllers": ["Keypad", "Encoder"],
         "disable_automatic_states": false,
         "encoder": null,
         "icon": "plugins/com.amansprojects.starterpack.sdPlugin/icons/switchProfile.png",
@@ -366,10 +348,7 @@
     },
     {
       "action": {
-        "controllers": [
-          "Keypad",
-          "Encoder"
-        ],
+        "controllers": ["Keypad", "Encoder"],
         "disable_automatic_states": false,
         "encoder": null,
         "icon": "plugins/com.amansprojects.starterpack.sdPlugin/icons/switchProfile.png",
@@ -429,10 +408,7 @@
     },
     {
       "action": {
-        "controllers": [
-          "Keypad",
-          "Encoder"
-        ],
+        "controllers": ["Keypad", "Encoder"],
         "disable_automatic_states": false,
         "encoder": null,
         "icon": "plugins/com.amansprojects.starterpack.sdPlugin/icons/switchProfile.png",
@@ -492,10 +468,7 @@
     },
     {
       "action": {
-        "controllers": [
-          "Keypad",
-          "Encoder"
-        ],
+        "controllers": ["Keypad", "Encoder"],
         "disable_automatic_states": false,
         "encoder": null,
         "icon": "plugins/com.amansprojects.starterpack.sdPlugin/icons/switchProfile.png",
@@ -555,9 +528,7 @@
     },
     {
       "action": {
-        "controllers": [
-          "Keypad"
-        ],
+        "controllers": ["Keypad"],
         "disable_automatic_states": true,
         "encoder": null,
         "icon": "plugins/dev.kilic.system.sdPlugin/icons/uptime.svg",
@@ -614,9 +585,7 @@
     },
     {
       "action": {
-        "controllers": [
-          "Keypad"
-        ],
+        "controllers": ["Keypad"],
         "disable_automatic_states": true,
         "encoder": null,
         "icon": "plugins/dev.kilic.agents.sdPlugin/icons/terminal.svg",
@@ -674,9 +643,7 @@
     },
     {
       "action": {
-        "controllers": [
-          "Keypad"
-        ],
+        "controllers": ["Keypad"],
         "disable_automatic_states": true,
         "encoder": null,
         "icon": "plugins/dev.kilic.agents.sdPlugin/icons/terminal.svg",
@@ -734,10 +701,7 @@
     },
     {
       "action": {
-        "controllers": [
-          "Keypad",
-          "Encoder"
-        ],
+        "controllers": ["Keypad", "Encoder"],
         "disable_automatic_states": false,
         "encoder": null,
         "icon": "plugins/com.amansprojects.starterpack.sdPlugin/icons/switchProfile.png",
@@ -797,10 +761,7 @@
     },
     {
       "action": {
-        "controllers": [
-          "Keypad",
-          "Encoder"
-        ],
+        "controllers": ["Keypad", "Encoder"],
         "disable_automatic_states": false,
         "encoder": null,
         "icon": "plugins/com.amansprojects.starterpack.sdPlugin/icons/switchProfile.png",
@@ -860,10 +821,7 @@
     },
     {
       "action": {
-        "controllers": [
-          "Keypad",
-          "Encoder"
-        ],
+        "controllers": ["Keypad", "Encoder"],
         "disable_automatic_states": false,
         "encoder": null,
         "icon": "plugins/com.amansprojects.starterpack.sdPlugin/icons/switchProfile.png",
@@ -924,3 +882,4 @@
   ],
   "sliders": []
 }
+

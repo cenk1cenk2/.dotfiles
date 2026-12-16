@@ -19,9 +19,7 @@
       "Icon": "icons/terminal",
       "Tooltip": "Slot 0: the selected waiting agent, press to jump, hold to dismiss. Slot 1: the queue, press to select the next, hold to dismiss all.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/terminal",
@@ -36,9 +34,7 @@
       "Icon": "icons/terminal",
       "Tooltip": "Jump to the next agent session in tmux; hold for the previous.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/terminal",
@@ -53,9 +49,7 @@
       "Icon": "icons/picker",
       "Tooltip": "Land the take in the current agent; hold to open the rofi picker over every agent, waiting ones first.",
       "DisableAutomaticStates": true,
-      "Controllers": [
-        "Keypad"
-      ],
+      "Controllers": ["Keypad"],
       "States": [
         {
           "Image": "icons/picker",
