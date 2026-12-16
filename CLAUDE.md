@@ -63,7 +63,8 @@ automatically dead; see `.docs/kitty/`.
   those that changed, because a run that installs a unit and then dies before
   reloading would otherwise leave the next run reporting nothing to do.
   `./install.py --dry-run` (or `task check`) reports what would change across
-  every package; bare `task` only lists tasks and copies nothing.
+  every package, `-v` also lists what is already up to date and every command;
+  bare `task` only lists tasks and copies nothing.
 - **`rootfs`'s `post` switches docker to socket activation** where docker is
   installed: `docker.service` is ordered after `network-online.target`, so an
   enabled service holds `multi-user.target` and the desktop until the network

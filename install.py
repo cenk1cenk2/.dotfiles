@@ -53,6 +53,7 @@ import click
 from dotlib.cli import create_logger
 from rich.console import Console
 from rich.markup import escape
+from rich.text import Text
 
 REPO = Path(__file__).resolve().parent
 BACKUPS = Path(os.path.expanduser("~/.local/state/dotfiles/install"))
@@ -595,7 +596,7 @@ def report(change: Change) -> None:
             style = "red"
         else:
             style = "default"
-        console.print(f"        [{style}]{escape(line)}[/]")
+        console.print(Text("        " + line, style=style))
 
 
 @dataclass
