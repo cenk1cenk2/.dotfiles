@@ -826,8 +826,7 @@ class Synco:
         ),
     )
 
-    # Only transcripts and memories. Everything absent from this map — caches,
-    # shell snapshots, plugins, per-project state — stays machine-local.
+    # Everything absent here stays machine-local, including shell snapshots and plugins.
     INCLUDES: ClassVar[dict[Vendor, tuple[str, ...]]] = {
         Vendor.CLAUDE: (
             "projects/**",
@@ -843,6 +842,7 @@ class Synco:
             # archive reads as a deletion.
             "archived_sessions/**",
             "memories/**",
+            "plans/**/*.md",
             "history.jsonl",
             "session_index.jsonl",
         ),
@@ -918,6 +918,7 @@ class Synco:
             ("session_index.jsonl", Merge.LINES),
             ("memories/MEMORY.md", Merge.INDEX),
             ("memories/**", Merge.NEWER),
+            ("plans/**/*.md", Merge.NEWER),
             # Two machines compressing one rollout need not produce the same
             # bytes; either decompresses to the same session.
             ("sessions/**/*.zst", Merge.NEWER),
@@ -1027,6 +1028,9 @@ class Synco:
         for pattern in self.EXCLUDES[profile.vendor]:
             args += ["--filter", f"- /{pattern}"]
         for pattern in self.INCLUDES[profile.vendor]:
+            # Unlike Path.full_match, rclone's /**/ needs at least one directory.
+            if "/**/" in pattern:
+                args += ["--filter", f"+ /{pattern.replace('/**/', '/')}"]
             args += ["--filter", f"+ /{pattern}"]
 
         return [*args, "--filter", "- **"]
@@ -1179,7 +1183,7 @@ class Synco:
 
         def note(path: Path) -> None:
             relative = str(path.relative_to(profile.root))
-            if unknown is not None and self.wanted(profile, f"{relative}/x"):
+            if unknown is not None and self.wanted(profile, f"{relative}/x.md"):
                 unknown.add(relative)
 
         for pattern in self.INCLUDES[profile.vendor]:
@@ -1190,7 +1194,7 @@ class Synco:
                 )
             )
             found: list[Path] = []
-            if top.is_dir():
+            if top.is_dir() and not top.is_symlink():
                 for d, dirs, names in os.walk(
                     top, onerror=lambda error: note(Path(error.filename))
                 ):
@@ -1207,7 +1211,7 @@ class Synco:
                 if not stat.S_ISREG(info.st_mode):
                     if unknown is not None and (
                         self.wanted(profile, relative)
-                        or self.wanted(profile, f"{relative}/x")
+                        or self.wanted(profile, f"{relative}/x.md")
                     ):
                         unknown.add(relative)
                     continue
@@ -2454,8 +2458,37 @@ class Synco:
         temporary.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
         temporary.replace(path)
 
+    def index_rollouts(self, report: Report) -> None:
+        """Repair the local picker after pulls, restores and writes from a peer."""
+        profile = report.profile
+        marker = self.STATE_DIR / "codex" / f"{profile.slug}.sha256"
+        assert report.base is not None
+        paths = set(report.local)
+        paths.update(s.path for s in report.steps if s.action is Action.PULL)
+        rollouts = []
+        for path in sorted(paths):
+            if not path.startswith(("sessions/", "archived_sessions/")):
+                continue
+            try:
+                info = (profile.root / path).lstat()
+            except FileNotFoundError:
+                continue
+            if stat.S_ISREG(info.st_mode):
+                # Restores and transfers can preserve size and mtime, not ctime.
+                rollouts.append((path, info.st_size, info.st_ctime_ns))
+        if not rollouts:
+            marker.unlink(missing_ok=True)
+            return
+        inventory = json.dumps([report.base.local_id, rollouts])
+        digest = hashlib.sha256(inventory.encode()).hexdigest()
+        if marker.is_file() and marker.read_text() == digest:
+            return
+        self.reindex(profile)
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(digest)
+
     def reindex(self, profile: Profile) -> None:
-        """Have codex index the rollouts pulled this run.
+        """Have codex index the local rollouts.
 
         Its resume picker reads `state_5.sqlite` alone, so a rollout with no
         row there resumes by id but never shows up. `thread/list` without
@@ -2493,10 +2526,14 @@ class Synco:
                 proc.stdin.flush()
                 for line in proc.stdout:
                     message = json.loads(line)
+                    if not isinstance(message, dict):
+                        raise TypeError(f"{method}: invalid app-server message")
                     if message.get("id") != method:
                         continue
                     if "error" in message:
                         raise ValueError(f"{method}: {message['error']}")
+                    if not isinstance(message.get("result"), dict):
+                        raise TypeError(f"{method}: missing result")
                     return message["result"]
                 if not timer.is_alive():
                     raise subprocess.TimeoutExpired(cmd, self.REINDEX_TIMEOUT)
@@ -2506,6 +2543,7 @@ class Synco:
             proc.stdin.write(json.dumps({"method": "initialized"}) + "\n")
             for archived in (False, True):
                 cursor = None
+                seen: set[str] = set()
                 while True:
                     page = call(
                         "thread/list",
@@ -2521,19 +2559,29 @@ class Synco:
                             "sourceKinds": list(self.CODEX_SOURCES),
                         },
                     )
+                    if not isinstance(page.get("data"), list):
+                        raise TypeError("thread/list: invalid page")
                     indexed += len(page["data"])
-                    if not (cursor := page.get("nextCursor")):
+                    cursor = page.get("nextCursor")
+                    if cursor is None:
                         break
+                    if not isinstance(cursor, str) or not cursor or cursor in seen:
+                        raise ValueError("thread/list: invalid or repeated cursor")
+                    seen.add(cursor)
         finally:
             timer.cancel()
             with contextlib.suppress(BrokenPipeError):
                 proc.stdin.close()
+            proc.stdout.close()
             try:
                 proc.wait(timeout=30.0)
             except subprocess.TimeoutExpired:
                 os.killpg(proc.pid, signal.SIGKILL)
                 proc.wait()
+                raise
             self.log.debug("app-server stderr: %s", stderr.read_text())
+        if proc.returncode:
+            raise subprocess.CalledProcessError(proc.returncode, cmd)
         self.log.info("%s: %d thread(s) indexed", profile.name, indexed)
 
     def live_vendors(self, vendors: set[Vendor]) -> set[Vendor]:
@@ -2768,18 +2816,15 @@ class Synco:
                     except failed as error:
                         self.log.error("%s: %s", profile.name, error)
                         report.refused = f"import failed: {error}"
-                if profile.vendor is Vendor.CODEX and any(
-                    s.action is Action.PULL
-                    and s.path.startswith(("sessions/", "archived_sessions/"))
-                    for s in report.steps
-                ):
+                if profile.vendor is Vendor.CODEX:
                     try:
-                        self.reindex(profile)
-                    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
-                        # Nothing is lost: the rollouts are in place and
-                        # `codex resume <id>` finds them, only the picker
-                        # misses them until codex scans on its own.
-                        self.log.warning("%s: reindex failed: %s", profile.name, error)
+                        self.index_rollouts(report)
+                    except (*failed, TypeError) as error:
+                        self.log.warning(
+                            "%s: reindex failed, will retry next sync: %s",
+                            profile.name,
+                            error,
+                        )
 
         # Printed at the end as well because rclone's progress meter pushes
         # anything above it off screen on a transfer of any size.
