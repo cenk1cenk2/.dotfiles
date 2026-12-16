@@ -1,14 +1,14 @@
 #!/usr/bin/env -S sh -c 'd="$(dirname "$0")"; uv sync -q --project "$d" && exec "$d/.venv/bin/python" "$0" "$@"'
-"""Bring a remote machine's microphone in as a local source over RTP or Roc.
+"""Bring a remote machine's microphone in as a local source over Roc.
 
-`start` runs an RTP receiver here that shows up as a source, then reaches the
-peer over ssh and starts an RTP sender there that captures its default
+`start` runs a Roc receiver here that shows up as a source, then reaches the
+peer over ssh and starts a Roc sender there that captures its default
 source. Both are transient user units, so `stop` is a unit stop on each side.
 The peer falls back to Sunshine's `SUNSHINE_CLIENT_NAME`, which it exports to
 an app's prep commands, so a stream carries the client's microphone back to
 the host the way it carries the host's audio to the client. A peer that ssh
-cannot reach (a tablet) gets a Roc receiver instead, and its own Roc sender
-app is started by hand; Roc's FEC copes with Wi-Fi loss that bare RTP does not.
+cannot reach (a tablet) keeps the receiver, and its own Roc sender app is
+started by hand.
 
 `start` makes the new source the default and `stop` puts the previous one
 back."""
@@ -29,12 +29,8 @@ from dotlib.cli import create_logger, run
 
 class VirtualAudio:
     DEFAULT_NAME = "VIRTUAL"
-    DEFAULT_PORT = 46000
-    ROC_PORTS = (10001, 10002, 10003)
+    PORTS = (10001, 10002, 10003)
     SSH = ("ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5")
-    # Both ends must agree on the format: the receiver takes no SDP, so it
-    # cannot learn it from the stream.
-    FORMAT = 'audio.format = "S16BE" audio.rate = 48000 audio.channels = 1 audio.position = [ MONO ]'
     CONTEXT = """context.spa-libs = {
   audio.convert.* = audioconvert/libspa-audioconvert
   support.* = support/libspa-support
@@ -57,29 +53,26 @@ context.modules = [
         self._config = runtime / f"{self.unit}.conf"
         self._state = runtime / f"{self.unit}.json"
 
-    def receiver(self, peer: str, port: int) -> str:
-        return self.CONTEXT % (
-            f"{{ name = libpipewire-module-rtp-source args = {{ "
-            f'source.ip = "0.0.0.0" source.port = {port} {self.FORMAT} '
-            f'stream.props = {{ media.class = "Audio/Source" node.name = "{self.unit}" '
-            f'node.description = "{peer} microphone" }} }} }}'
-        )
-
-    def roc_receiver(self, peer: str) -> str:
+    def receiver(self, peer: str) -> str:
         return self.CONTEXT % (
             f"{{ name = libpipewire-module-roc-source args = {{ "
             f"local.ip = 0.0.0.0 fec.code = rs8m sess.latency.msec = 100 "
-            f"local.source.port = {self.ROC_PORTS[0]} local.repair.port = {self.ROC_PORTS[1]} "
-            f"local.control.port = {self.ROC_PORTS[2]} "
+            f"local.source.port = {self.PORTS[0]} local.repair.port = {self.PORTS[1]} "
+            f"local.control.port = {self.PORTS[2]} "
             f'source.props = {{ media.class = "Audio/Source" node.name = "{self.unit}" '
             f'node.description = "{peer} microphone" }} }} }}'
         )
 
-    def sender(self, destination: str, port: int) -> str:
+    def sender(self, destination: str) -> str:
+        # roc-sink is a sink by default; as an input stream it captures instead,
+        # and it only gets linked to the default source when it asks to be.
         return self.CONTEXT % (
-            f"{{ name = libpipewire-module-rtp-sink args = {{ "
-            f'destination.ip = "{destination}" destination.port = {port} {self.FORMAT} '
-            f'stream.props = {{ media.class = "Stream/Input/Audio" node.name = "{self.unit}" }} }} }}'
+            f"{{ name = libpipewire-module-roc-sink args = {{ "
+            f'remote.ip = "{destination}" fec.code = rs8m '
+            f"remote.source.port = {self.PORTS[0]} remote.repair.port = {self.PORTS[1]} "
+            f"remote.control.port = {self.PORTS[2]} "
+            f'sink.props = {{ media.class = "Stream/Input/Audio" node.name = "{self.unit}" '
+            f"node.autoconnect = true }} }} }}"
         )
 
     def ssh(self, peer: str, command: str, input: str | None = None) -> str:
@@ -101,40 +94,42 @@ context.modules = [
             time.sleep(0.2)
         raise click.ClickException(f"source {self.unit} did not appear in {timeout:g}s")
 
-    def start(self, peer: str, port: int) -> None:
+    def start(self, peer: str) -> None:
+        # Failing here would make Sunshine undo the whole prep chain, display
+        # included, so a missing microphone only warns.
+        try:
+            self.log.info(
+                "receiving %s microphone on ports %s",
+                peer,
+                ", ".join(map(str, self.PORTS)),
+            )
+            self.serve(self.receiver(peer))
+            self.activate(self.start_sender(peer))
+        except (subprocess.CalledProcessError, click.ClickException) as error:
+            self.log.warning("no microphone for %s: %s", peer, error)
+
+    def start_sender(self, peer: str) -> str | None:
         # The address the peer sees this machine on is the one it can send to,
         # whichever interface or VPN the ssh connection took.
         try:
             destination = self.ssh(peer, 'echo "$SSH_CONNECTION"').split()[0]
         except subprocess.CalledProcessError:
             self.log.info(
-                "%s is not reachable over ssh, receiving its microphone over Roc on ports %s",
-                peer,
-                ", ".join(map(str, self.ROC_PORTS)),
+                "%s is not reachable over ssh, its Roc sender is started by hand", peer
             )
-            # Failing here would make Sunshine undo the whole prep chain,
-            # display included, so a missing microphone only warns.
-            try:
-                self.serve(self.roc_receiver(peer))
-                self.activate(None)
-            except (subprocess.CalledProcessError, click.ClickException) as error:
-                self.log.warning("no Roc microphone for %s: %s", peer, error)
-            return
-        self.log.info("receiving %s microphone on port %d", peer, port)
+            return None
 
-        self.serve(self.receiver(peer, port))
-
-        self.log.info("sending from %s to %s:%d", peer, destination, port)
+        self.log.info("sending from %s to %s", peer, destination)
         remote = f'"$XDG_RUNTIME_DIR"/{self.unit}.conf'
         self.ssh(
             peer,
             f"cat > {remote} && "
             f"{{ systemctl --user stop {self.unit} 2>/dev/null; "
             f"systemd-run --user --unit={self.unit} --collect pipewire -c {remote}; }}",
-            input=self.sender(destination, port),
+            input=self.sender(destination),
         )
 
-        self.activate(peer)
+        return peer
 
     def serve(self, config: str) -> None:
         self.stop_unit()
@@ -177,7 +172,7 @@ context.modules = [
         self._config.unlink(missing_ok=True)
 
         # A peer that already went away takes its sender with it; nothing to
-        # stop there is not a failure. A Roc peer has no sender of ours to stop.
+        # stop there is not a failure. A peer without ssh has no sender of ours.
         if state["peer"]:
             run(
                 [
@@ -205,10 +200,9 @@ context.modules = [
         required=True,
         help="Ssh host to take the microphone from. Defaults to SUNSHINE_CLIENT_NAME.",
     )
-    @click.option("--port", type=int, default=DEFAULT_PORT, show_default=True)
-    def cmd_start(name: str, peer: str, port: int):
+    def cmd_start(name: str, peer: str):
         """Start the link and make it the default source."""
-        VirtualAudio(name).start(peer, port)
+        VirtualAudio(name).start(peer)
 
     @cli.command("stop")
     @click.option("-n", "--name", default=DEFAULT_NAME, show_default=True)
