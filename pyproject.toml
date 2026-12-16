@@ -12,7 +12,7 @@ reportOptionalMemberAccess = false
 requires-python = ">= 3.14"
 name = "dotfiles"
 version = "1.0.0"
-# The deploy scripts at the repo root, install.py and cleanup.py. Every other
+# The deploy scripts at the repo root, install.py and migrate.py. Every other
 # script belongs to a scripts project that declares its own dependencies.
 dependencies = [
   "dotlib",

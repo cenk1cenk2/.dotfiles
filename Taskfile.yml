@@ -14,6 +14,11 @@ tasks:
     cmds:
       - ./install.py --dry-run
 
+  migrate:
+    desc: Show what past retirements left on this machine; `task migrate -- -y` removes it.
+    cmds:
+      - ./migrate.py {{ .CLI_ARGS }}
+
   plan:
     label: "plan: {{ .to }} -> {{ .CLI_ARGS }}"
     desc: Dry-run named packages, e.g. `task plan -- kitty waybar`.

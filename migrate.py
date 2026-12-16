@@ -11,14 +11,16 @@ deleting it after one pass.
 
 Each piece of work is a `Migration` subclass listed in `MIGRATIONS`, run in
 that order. Every one is idempotent: what is already done is reported as such
-and skipped. What the list migrations remove is data, in `cleanup.toml`; this
+and skipped. What the list migrations remove is data, in `migrate.toml`; this
 file holds only the logic.
 
-    ./cleanup.py                  show what every migration would do
-    ./cleanup.py -y               do it
-    ./cleanup.py -y networkd      run only the named migrations
-    ./cleanup.py --list           name every migration
-    ./cleanup.py -v               also list what is already done
+    ./migrate.py                  show what every migration would do
+    ./migrate.py -y               do it
+    ./migrate.py -y networkd      run only the named migrations
+    ./migrate.py --list           name every migration
+    ./migrate.py -v               also list what is already done
+
+`task migrate` runs it too, `task migrate -- -y` to apply.
 
 Runs on the root project the trampoline syncs, which provisioning has `uv` for
 by the time the dotfiles are deployed.
@@ -54,7 +56,7 @@ from rich.console import Console
 from rich.markup import escape
 
 REPO = Path(__file__).resolve().parent
-CONFIG = REPO / "cleanup.toml"
+CONFIG = REPO / "migrate.toml"
 HOME = Path.home()
 # Stow links into the main checkout, which is not REPO when this runs from a
 # worktree.
@@ -86,7 +88,7 @@ CONTAINERS = tuple(
 
 
 console = Console(stderr=True, highlight=False, soft_wrap=True)
-log = logging.getLogger("cleanup")
+log = logging.getLogger("migrate")
 
 
 @dataclass(frozen=True)
@@ -168,7 +170,7 @@ class Packages(BaseModel):
 
 
 class Config(BaseModel):
-    """The whole `cleanup.toml`. Unknown keys are rejected: a misspelled
+    """The whole `migrate.toml`. Unknown keys are rejected: a misspelled
     `stale` falling back to its default would change what gets removed."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -317,7 +319,7 @@ class Migration:
 
 
 class Paths(Migration):
-    """Remove the paths of one `cleanup.toml` section; already-gone ones are
+    """Remove the paths of one `migrate.toml` section; already-gone ones are
     settled."""
 
     section = ""
@@ -613,7 +615,7 @@ class Cleanup:
 
         ctx = Context(yes, verbose, Config.load())
         selected = [m for m in MIGRATIONS if not migrations or m.name in migrations]
-        console.print("[bold]cleanup[/]" + ("" if ctx.apply else "[dim] (dry run)[/]"))
+        console.print("[bold]migrate[/]" + ("" if ctx.apply else "[dim] (dry run)[/]"))
         console.print()
         changes = 0
         for migration in selected:

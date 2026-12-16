@@ -1,13 +1,13 @@
-# What cleanup.py removes from machines that deployed something since retired.
+# What migrate.py removes from machines that deployed something since retired.
 # Neither stow, install.py nor yay deletes anything, so every retirement adds
 # its leftovers here in the same commit.
 #
 # [[links]]   deployed paths in ~, removed as the invoking user
 # [[system]]  paths install.py copied under /, removed with sudo
 # Each group needs a `reason`, and takes an optional `date` (unquoted TOML
-# date) the cleanup was recorded on; `cleanup.py -v` shows it beside every
-# path, so a group every machine has settled for long enough can be dropped. `stale = true` (the default) removes a path only
-# while it is stow residue: a dangling link, a link into this repo, or a
+# date) the cleanup was recorded on; `migrate.py -v` shows it beside every
+# path, so a group every machine has settled for long enough can be dropped.
+# `stale = true` (the default) removes a path only while it is stow residue: a dangling link, a link into this repo, or a
 # directory holding nothing else, so a real file an app wrote under the same
 # name is kept. Set `stale = false` only for a path nothing but this repo can
 # ever own.
@@ -237,7 +237,7 @@ user = [
 system = []
 
 # Packages dropped from every pacman/*.txt list. Dropping a name only stops new
-# installs, so cleanup prints the `yay -Rns` command for the ones still
+# installs, so migrate.py prints the `yay -Rns` command for the ones still
 # installed; it never removes packages itself. Moving a package between lists
 # is not a removal.
 [packages]

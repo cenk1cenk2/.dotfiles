@@ -88,7 +88,7 @@
   from the repo checkout fails loudly rather than silently wrong.
 
 - **The root `pyproject.toml` is the one repo-relative exception.** It
-  backs `install.py` and `cleanup.py`, which run from the checkout and are
+  backs `install.py` and `migrate.py`, which run from the checkout and are
   never stowed, so its `dotlib` path is `wayland/.config/wayland/lib`.
   They use the same uv trampoline, click and rich as every other script, and
   pydantic models validate `.install.toml` before anything is planned:

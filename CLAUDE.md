@@ -50,7 +50,7 @@ automatically dead; see `.docs/kitty/`.
   `BUILDDIR=~/scratch/<name>/build SRCDEST=~/scratch/<name>/src PKGDEST=~/scratch/<name>/pkg makepkg`.
   makepkg rewrites `pkgver` in place, which shows up as a diff.
 
-## `install.py` and `cleanup.py`
+## `install.py` and `migrate.py`
 
 - **`install.py` copies the packages stow cannot symlink**, driven by a
   `.install.toml` at each package root; no package is named in the script.
@@ -70,17 +70,19 @@ automatically dead; see `.docs/kitty/`.
   enabled service holds `multi-user.target` and the desktop until the network
   is online. `docker.socket` starts the daemon on first use instead. Containers
   with a restart policy then come up on the first docker call, not at boot.
-- **`./cleanup.py` removes what past migrations left behind** (dangling stow
+- **`./migrate.py` removes what past migrations left behind** (dangling stow
   links, stale system files, enablement of retired units, networkd on a
-  NetworkManager host). It is a dry run by default; `./cleanup.py -y` applies.
+  NetworkManager host). It is a dry run by default; `./migrate.py -y` applies,
+  and `task migrate` / `task migrate -- -y` run the same. It is not part of
+  `task deploy:run`, so removing anything stays a deliberate step.
   Run it on each machine after pulling, and again when the script changes.
   Each chunk is a `Migration` subclass listed in `MIGRATIONS`;
-  `./cleanup.py --list` names them, `./cleanup.py -y <name>` runs only those.
+  `./migrate.py --list` names them, `./migrate.py -y <name>` runs only those.
   A new kind of cleanup is a new subclass, not another step in an existing one.
   It never installs or removes packages: it prints the `yay` commands instead,
   for what the adopted `pacman/*.txt` lists are missing (a list counts once
   more than half of it is installed) and for removed packages still present.
-- **What gets removed is data in `cleanup.toml`**, validated by pydantic before
+- **What gets removed is data in `migrate.toml`**, validated by pydantic before
   anything runs: unknown keys, a path that is `/`, `~`, a shared directory such
   as `/etc` or `~/.config` (or an ancestor of one), anything under
   `/etc/pam.d` or `/etc/sudoers.d` or inside the repo, a relative path, a glob,
@@ -88,7 +90,7 @@ automatically dead; see `.docs/kitty/`.
 - **Every retirement records its cleanup in the same commit.** Neither stow,
   `install.py` nor yay deletes anything, so a removal that only edits the repo
   leaves every machine that already deployed it carrying the old copy. In
-  `cleanup.toml`, with a `reason` and the `date` it was recorded:
+  `migrate.toml`, with a `reason` and the `date` it was recorded:
   - a stowed file removed or renamed: a `[[links]]` group
   - a file `install.py` copied under `/`: a `[[system]]` group
   - a unit that no longer ships: its name in `units.user`, or `units.system`
