@@ -96,7 +96,9 @@ FLOORS = (
 log = logging.getLogger("install")
 # soft_wrap: a diff or path longer than the terminal stays one line rather than
 # being broken mid-token, which matters most when the output is captured.
-console = Console(highlight=False, soft_wrap=True)
+# stderr: a closed stdout (piped into `head`) must not abort a run between two
+# writes, before the sudoers gate and the post commands.
+console = Console(stderr=True, highlight=False, soft_wrap=True)
 
 
 def section(title: str) -> None:

@@ -46,7 +46,7 @@ USER_UNITS = HOME / ".config/systemd/user"
 FONTS = HOME / ".local/share/fonts"
 
 
-console = Console(highlight=False, soft_wrap=True)
+console = Console(stderr=True, highlight=False, soft_wrap=True)
 log = logging.getLogger("cleanup")
 
 
@@ -74,6 +74,9 @@ class Context:
         self.apply = apply
         self.verbose = verbose
         self.fonts_removed = False
+        self.failures = 0
+        # Commands printed for the operator to run, which this never does.
+        self.manual = 0
 
     def run(
         self, *cmd: str, privileged: bool = False, check: bool = True
@@ -81,10 +84,14 @@ class Context:
         argv = ["sudo", *cmd] if privileged else list(cmd)
         log.debug("spawn: %s", " ".join(argv))
         done = subprocess.run(
-            argv, check=check, capture_output=True, text=True, timeout=120
+            argv, check=False, capture_output=True, text=True, timeout=120
         )
-        if done.stderr.strip():
-            log.debug("%s stderr: %s", argv[0], done.stderr.strip())
+        stderr = done.stderr.strip()
+        if check and done.returncode != 0:
+            log.error("failed: %s: %s", " ".join(argv), stderr or done.returncode)
+            done.check_returncode()
+        if stderr:
+            log.debug("%s stderr: %s", argv[0], stderr)
         return done
 
     def systemctl(self, *args: str) -> subprocess.CompletedProcess[str]:
@@ -127,6 +134,7 @@ class Migration:
             if done.returncode != 0:
                 detail = done.stderr.strip() or f"exit {done.returncode}"
                 self.note(f"[red]failed:[/] {escape(what)}: {escape(detail)}")
+                self.ctx.failures += 1
                 return
         self.changes.append(what)
 
@@ -530,9 +538,11 @@ class PackageLists(Migration):
 
         if install:
             self.note(f"run: yay -S --needed {' '.join(install)}")
+            self.ctx.manual += 1
             self.note(f"[dim]missing per list: {', '.join(missing_by_list)}[/]")
         if remove:
             self.note(f"run: yay -Rns {' '.join(remove)}")
+            self.ctx.manual += 1
         if not install and not remove:
             self.settled("packages match the lists")
         self.note(
@@ -592,22 +602,39 @@ class Cleanup:
                 changes += step.report()
 
         console.print()
+        manual = (
+            f" [yellow]{ctx.manual} package command(s) above to run by hand.[/]"
+            if ctx.manual
+            else ""
+        )
         if not ctx.apply:
             if changes:
                 console.print(
                     f"[yellow]{changes} change(s) pending.[/] Re-run with -y to apply."
+                    + manual
                 )
             else:
-                console.print("[green]No cleanup pending.[/]")
+                console.print("[green]No cleanup pending.[/]" + manual)
             return
 
-        ctx.run("systemctl", "--user", "daemon-reload")
-        ctx.run("systemctl", "daemon-reload", privileged=True)
-        if ctx.fonts_removed:
-            ctx.run("fc-cache", "-f")
-        console.print(
-            f"[green]{changes} change(s) applied.[/] Now run: task deploy:linux"
-        )
+        if changes:
+            ctx.run("systemctl", "--user", "daemon-reload")
+            ctx.run("systemctl", "daemon-reload", privileged=True)
+            if ctx.fonts_removed:
+                ctx.run("fc-cache", "-f")
+        if ctx.failures:
+            console.print(
+                f"[red]{ctx.failures} change(s) failed, see above.[/] "
+                f"{changes} applied."
+            )
+            sys.exit(1)
+        if changes:
+            console.print(
+                f"[green]{changes} change(s) applied.[/] Now run: task deploy:linux"
+                + manual
+            )
+        else:
+            console.print("[green]Nothing needed changing.[/]" + manual)
 
 
 if __name__ == "__main__":
