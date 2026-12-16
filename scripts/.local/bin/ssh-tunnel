@@ -1,0 +1,234 @@
+#!/usr/bin/env -S sh -c 'd="$(dirname "$0")"; uv sync -q --project "$d" && exec "$d/.venv/bin/python" "$0" "$@"'
+# vim: ft=python
+"""Manage groups of local forwards with dedicated OpenSSH control sockets."""
+
+from __future__ import annotations
+
+import ipaddress
+import logging
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import click
+from click.shell_completion import CompletionItem, get_completion_class
+from dotlib.cli import create_logger
+from rich.console import Console
+from rich.prompt import Prompt
+from rich.table import Table
+from rich.text import Text
+
+console = Console()
+log = logging.getLogger("ssh-tunnel")
+
+
+class Tunnel:
+    @staticmethod
+    def forwards(ports: tuple[str, ...]) -> dict[int, int]:
+        result = {}
+        for value in ports:
+            match = re.fullmatch(r"([0-9]{1,5})(?:([:-])([0-9]{1,5}))?", value)
+            if not match:
+                raise click.BadParameter(
+                    f"Use PORT, LOCAL:REMOTE or FIRST-LAST, not {value!r}."
+                )
+            first, separator, last = match.groups()
+            start, end = int(first), int(last or first)
+            if not (1 <= start <= 65535 and 1 <= end <= 65535):
+                raise click.BadParameter("Ports must be between 1 and 65535.")
+            if separator == "-" and end < start:
+                raise click.BadParameter(f"Reversed range: {value}.")
+            for port in range(start, (end if separator == "-" else start) + 1):
+                if port in result:
+                    raise click.BadParameter(f"Duplicate local port: {port}.")
+                result[port] = end if separator == ":" else port
+        return result
+
+    @staticmethod
+    def ssh(*args: str, quiet: bool = False) -> bool:
+        cmd = ["ssh", *args]
+        log.debug("spawn: %s", " ".join(cmd))
+        try:
+            result = subprocess.run(
+                cmd,
+                stdout=sys.stderr,
+                stderr=subprocess.DEVNULL if quiet else sys.stderr,
+                timeout=10 if quiet else 120,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            raise click.ClickException("SSH timed out.") from None
+        except OSError as exc:
+            raise click.ClickException(str(exc)) from exc
+
+        if result.returncode and not quiet:
+            raise click.ClickException(f"SSH exited with {result.returncode}.")
+        return result.returncode == 0
+
+    root = (
+        Path(os.environ.get("XDG_RUNTIME_DIR") or Path.home() / ".cache") / "ssh-tunnel"
+    )
+
+    def __init__(self, name: str) -> None:
+        if not re.fullmatch(r"[\w@][\w@.:-]*", name):
+            raise click.BadParameter("Use a simple session name, e.g. dev-db.")
+        self.directory = self.root / name
+        self.socket = self.directory / "ctl"
+        self.description = self.directory / "description"
+
+    def control(self, action: str) -> bool:
+        return Tunnel.ssh(
+            "-F",
+            "/dev/null",
+            "-S",
+            str(self.socket),
+            "-O",
+            action,
+            "localhost",
+            quiet=action == "check",
+        )
+
+    def cleanup(self) -> None:
+        self.socket.unlink(missing_ok=True)
+        self.description.unlink(missing_ok=True)
+        self.directory.rmdir()
+
+    @click.group(context_settings={"help_option_names": ["-h", "--help"]})
+    @click.option("-v", "--verbose", is_flag=True, help="Show subprocess traces.")
+    def cli(verbose: bool) -> None:
+        """Start, inspect and stop named SSH tunnels."""
+        create_logger(verbose)
+
+    @cli.command("start")
+    @click.argument("host")
+    @click.argument("ports", nargs=-1, required=True)
+    @click.option("-n", "--name", help="Session name (default: host).")
+    @click.option(
+        "-b",
+        "--bind",
+        default="127.0.0.1",
+        show_default=True,
+        help="Local bind address.",
+    )
+    def cmd_start(
+        host: str, ports: tuple[str, ...], name: str | None, bind: str
+    ) -> None:
+        """Forward PORT, LOCAL:REMOTE or FIRST-LAST to localhost on HOST.
+
+        Example: ssh-tunnel start dev 8080 15432:5432 9000-9003
+        """
+        if not re.fullmatch(r"[\w@:\[][\w@.:\[\]-]*", host):
+            raise click.BadParameter("Expected an SSH host or user@host.")
+        try:
+            address = ipaddress.ip_address(bind)
+        except ValueError as exc:
+            raise click.BadParameter(str(exc), param_hint="--bind") from exc
+        local = f"[{address}]" if address.version == 6 else str(address)
+        mappings = Tunnel.forwards(ports)
+        session = Tunnel(name or host)
+        args = [
+            "-M",
+            "-S",
+            str(session.socket),
+            "-fNC",
+            "-o",
+            "ExitOnForwardFailure=yes",
+        ]
+        for port, remote in mappings.items():
+            args.extend(["-L", f"{local}:{port}:localhost:{remote}"])
+
+        try:
+            session.root.mkdir(mode=0o700, parents=True, exist_ok=True)
+            session.directory.mkdir(mode=0o700)
+        except FileExistsError:
+            raise click.ClickException(
+                "Session exists. Stop it first or choose another --name."
+            ) from None
+        except OSError as exc:
+            raise click.ClickException(str(exc)) from exc
+
+        description = f"{local}  {' '.join(ports)}  via {host}"
+        try:
+            session.description.write_text(description)
+            Tunnel.ssh(*args, host)
+            if not session.socket.exists():
+                raise click.ClickException("SSH did not create its control socket.")
+        finally:
+            if not session.socket.exists():
+                session.cleanup()
+
+        console.print(
+            "[bold green]Started[/]", session.directory.name, Text(description)
+        )
+
+    @cli.command("list")
+    def cmd_list() -> None:
+        """List sessions managed by this command."""
+        Tunnel.show_sessions()
+
+    @staticmethod
+    def show_sessions() -> list[str]:
+        table = Table("Session", "Local forwards", "Status", box=None)
+        names = []
+        for directory in sorted(Tunnel.root.glob("*/")):
+            session = Tunnel(directory.name)
+            if session.description.is_file():
+                names.append(directory.name)
+                active = session.socket.exists() and session.control("check")
+                table.add_row(
+                    directory.name,
+                    Text(session.description.read_text()),
+                    "[green]active" if active else "[yellow]stale",
+                )
+        if table.row_count:
+            console.print(table)
+        else:
+            console.print("[dim]No managed tunnels.[/]")
+        return names
+
+    @staticmethod
+    def complete_names(
+        ctx: click.Context, param: click.Parameter, incomplete: str
+    ) -> list[CompletionItem]:
+        return [
+            CompletionItem(path.parent.name)
+            for path in sorted(Tunnel.root.glob("*/description"))
+            if path.parent.name.startswith(incomplete)
+        ]
+
+    @cli.command("stop")
+    @click.argument("name", required=False, shell_complete=complete_names)
+    def cmd_stop(name: str | None) -> None:
+        """Stop the named session, including all its forwarded ports."""
+        if name is None:
+            if not sys.stdin.isatty() or not console.is_terminal:
+                raise click.UsageError("Provide a session name.")
+            names = Tunnel.show_sessions()
+            if not names:
+                return
+            name = Prompt.ask("Stop which session?", choices=names)
+        session = Tunnel(name)
+        if not session.description.is_file():
+            raise click.ClickException(f"Unknown session: {name}.")
+        if session.socket.exists():
+            session.control("exit")
+        session.cleanup()
+        console.print("[bold green]Stopped[/]", name)
+
+    @cli.command("completion")
+    @click.argument("shell", type=click.Choice(["zsh"]), default="zsh")
+    @click.pass_context
+    def cmd_completion(ctx: click.Context, shell: str) -> None:
+        """Print the shell completion script."""
+        completion = get_completion_class(shell)
+        prog = ctx.find_root().info_name or "ssh-tunnel"
+        variable = f"_{prog.replace('-', '_').upper()}_COMPLETE"
+        click.echo(completion(ctx.find_root().command, {}, prog, variable).source())
+
+
+Tunnel.cli.add_command(Tunnel.cmd_list, "ls")
+
+if __name__ == "__main__":
+    Tunnel.cli()

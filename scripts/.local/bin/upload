@@ -1,0 +1,209 @@
+#!/usr/bin/env -S sh -c 'd="$(dirname "$0")"; uv sync -q --project "$d" && exec "$d/.venv/bin/python" "$0" "$@"'
+# vim: ft=python
+"""Upload files to Gokapi in bounded chunks."""
+
+from __future__ import annotations
+
+import base64
+import json
+import logging
+import mimetypes
+import os
+import uuid
+from collections.abc import Iterator
+from contextlib import closing
+from http.client import HTTPException, HTTPSConnection
+from pathlib import Path
+from typing import BinaryIO
+from urllib.parse import urlsplit
+
+import click
+from click.shell_completion import ZshComplete
+from dotlib.cli import create_logger
+from rich.console import Console
+from rich.progress import DownloadColumn, Progress, TransferSpeedColumn
+
+console = Console(stderr=True)
+log = logging.getLogger("upload")
+
+
+class Upload:
+    def __init__(self, url: str, token: str, chunk_mb: int) -> None:
+        server = urlsplit(url)
+        if (
+            server.scheme != "https"
+            or not server.hostname
+            or server.username
+            or server.query
+            or server.fragment
+        ):
+            raise click.BadParameter("Use an HTTPS Gokapi URL.", param_hint="--url")
+        self.host = server.netloc
+        self.api = server.path.rstrip("/") + "/api/chunk"
+        self.token = token
+        self.chunk_bytes = chunk_mb * 1024 * 1024
+
+    def post(
+        self, action: str, headers: dict[str, str], body: Iterator[bytes] | None = None
+    ) -> dict:
+        log.debug("POST %s/%s", self.api, action)
+        with closing(HTTPSConnection(self.host, timeout=120)) as connection:
+            connection.request(
+                "POST",
+                f"{self.api}/{action}",
+                body=body,
+                headers={"apikey": self.token, **headers},
+            )
+            response = connection.getresponse()
+            if response.status != 200:
+                raise click.ClickException(
+                    f"Gokapi {action} failed (HTTP {response.status})."
+                )
+            result = json.load(response)
+            if not isinstance(result, dict) or result.get("Result") != "OK":
+                raise click.ClickException(f"Gokapi rejected {action}.")
+            return result
+
+    @staticmethod
+    def body(
+        source: BinaryIO, size: int, prefix: bytes, suffix: bytes
+    ) -> Iterator[bytes]:
+        yield prefix
+        while size:
+            data = source.read(min(size, 1024 * 1024))
+            if not data:
+                raise click.ClickException("File shortened during upload.")
+            yield data
+            size -= len(data)
+        yield suffix
+
+    def send(self, path: Path, options: dict[str, str], progress: Progress) -> dict:
+        file_id = uuid.uuid4().hex
+        with path.open("rb") as source:
+            size = os.fstat(source.fileno()).st_size
+            task = progress.add_task(path.name, total=size)
+            for offset in range(0, max(1, size), self.chunk_bytes):
+                length = min(self.chunk_bytes, size - offset)
+                boundary = uuid.uuid4().hex
+                fields = {"uuid": file_id, "filesize": size, "offset": offset}
+                prefix = "".join(
+                    f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'
+                    for key, value in fields.items()
+                )
+                prefix += f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="chunk"\r\nContent-Type: application/octet-stream\r\n\r\n'
+                suffix = f"\r\n--{boundary}--\r\n".encode()
+                headers = {
+                    "Content-Type": f"multipart/form-data; boundary={boundary}",
+                    "Content-Length": str(len(prefix) + length + len(suffix)),
+                }
+                self.post(
+                    "add", headers, self.body(source, length, prefix.encode(), suffix)
+                )
+                progress.advance(task, length)
+
+        result = self.post(
+            "complete",
+            {
+                "uuid": file_id,
+                "filename": "base64:"
+                + base64.b64encode(os.fsencode(path.name)).decode(),
+                "filesize": str(size),
+                "contenttype": mimetypes.guess_file_type(path)[0]
+                or "application/octet-stream",
+                **options,
+            },
+        )
+        info = result.get("FileInfo")
+        if not isinstance(info, dict) or not info.get("UrlDownload"):
+            raise click.ClickException("Gokapi returned no download URL.")
+        return info
+
+    @click.command(context_settings={"help_option_names": ["-h", "--help"]})
+    @click.argument(
+        "files",
+        nargs=-1,
+        required=True,
+        type=click.Path(path_type=Path, dir_okay=False),
+    )
+    @click.option(
+        "-u",
+        "--url",
+        default="https://up.kilic.dev",
+        show_default=True,
+        help="Gokapi server.",
+    )
+    @click.option(
+        "-d",
+        "--downloads",
+        type=click.IntRange(min=0),
+        default=0,
+        show_default=True,
+        help="Download limit (0 for unlimited).",
+    )
+    @click.option(
+        "-e",
+        "--expiry",
+        type=click.IntRange(min=0),
+        default=7,
+        show_default=True,
+        help="Expiry in days (0 for never).",
+    )
+    @click.option("-p", "--password", help="Download password.")
+    @click.option(
+        "-c",
+        "--chunk-mb",
+        type=click.IntRange(min=5),
+        default=50,
+        show_default=True,
+        help="Chunk size in MiB.",
+    )
+    @click.option("-v", "--verbose", is_flag=True, help="Show request stages.")
+    @click.pass_context
+    def cli(
+        ctx: click.Context,
+        files: tuple[Path, ...],
+        url: str,
+        downloads: int,
+        expiry: int,
+        password: str | None,
+        chunk_mb: int,
+        verbose: bool,
+    ) -> None:
+        """Upload FILES using UP_KILIC_DEV_TOKEN. The chunk API does not provide end-to-end encryption."""
+        if files == (Path("completion"), Path("zsh")):
+            click.echo(
+                ZshComplete(ctx.command, {}, "upload", "_UPLOAD_COMPLETE").source()
+            )
+            return
+        create_logger(verbose)
+        token = os.environ.get("UP_KILIC_DEV_TOKEN")
+        if not token:
+            raise click.ClickException("UP_KILIC_DEV_TOKEN is not set.")
+        for path in files:
+            if not path.is_file():
+                raise click.BadParameter(f"Not a file: {path}")
+        options = {"allowedDownloads": str(downloads), "expiryDays": str(expiry)}
+        if password:
+            options["password"] = password
+        try:
+            client = Upload(url, token, chunk_mb)
+            with Progress(
+                *Progress.get_default_columns(),
+                DownloadColumn(),
+                TransferSpeedColumn(),
+                console=console,
+                disable=not console.is_terminal,
+            ) as progress:
+                for path in files:
+                    info = client.send(path, options, progress)
+                    click.echo(f"{path.name}\n  download: {info['UrlDownload']}")
+                    if info.get("UrlHotlink"):
+                        click.echo(f"  hotlink:  {info['UrlHotlink']}")
+        except (OSError, HTTPException) as exc:
+            raise click.ClickException(str(exc)) from exc
+        except ValueError:
+            raise click.ClickException("Invalid Gokapi request or response.") from None
+
+
+if __name__ == "__main__":
+    Upload.cli()
