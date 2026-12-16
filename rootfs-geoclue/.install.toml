@@ -1,4 +1,6 @@
 target = "/"
 owner = "root:root"
 sudo = true
-post = [["systemctl", "daemon-reload"]]
+
+[[post]]
+run = ["systemctl", "daemon-reload"]

@@ -48,7 +48,7 @@ from enum import StrEnum
 from grp import getgrgid
 from pathlib import Path
 from pwd import getpwuid
-from typing import Annotated, Protocol
+from typing import Annotated, Literal, Protocol, Self, TextIO
 
 import click
 from dotlib.cli import create_logger
@@ -60,6 +60,7 @@ from pydantic import (
     StrictStr,
     StringConstraints,
     ValidationError,
+    model_validator,
 )
 from rich.console import Console
 from rich.markup import escape
@@ -83,6 +84,38 @@ class Validate(StrEnum):
     """What a rule's `validate` may name; see the validator of the same name."""
 
     SUDOERS = "sudoers"
+
+
+class Output(StrEnum):
+    """What a command's `stdout` or `stderr` does. A hidden stream is still
+    printed with -v, and in full when the command fails."""
+
+    SHOW = "show"
+    HIDE = "hide"
+
+
+@dataclass(frozen=True)
+class Command:
+    """One `[[post]]` command and which of its streams are shown. `sudo` None
+    follows the package."""
+
+    argv: tuple[str, ...]
+    stdout: Output = Output.SHOW
+    stderr: Output = Output.SHOW
+    sudo: bool | None = None
+
+    def merge(self, other: Command) -> Command:
+        """The same argv asked for twice: a stream either asker shows is shown."""
+
+        def louder(a: Output, b: Output) -> Output:
+            return Output.SHOW if Output.SHOW in (a, b) else Output.HIDE
+
+        return Command(
+            self.argv,
+            louder(self.stdout, other.stdout),
+            louder(self.stderr, other.stderr),
+            self.sudo,
+        )
 
 
 # Safety floors keyed on the DESTINATION path rather than on a package. "A file
@@ -135,7 +168,7 @@ class Package:
     modes: dict[str, str]
     ignore: tuple[str, ...]
     rules: tuple[Rule, ...]
-    post: tuple[tuple[str, ...], ...]
+    post: tuple[Command, ...]
 
     def rule(self, relative: str) -> Rule | None:
         """The first rule matching a package-relative path, if any."""
@@ -255,6 +288,33 @@ class RuleConfig(BaseModel):
     check: Validate | None = Field(None, alias="validate")
 
 
+class PostConfig(BaseModel):
+    """One `[[post]]` table. `run` is an argv list, or a string run through
+    `shell -c`; `sudo` overrides the package's for this command alone."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    run: Annotated[list[NonEmpty], Field(min_length=1)] | NonEmpty
+    shell: Literal["sh", "bash"] | None = None
+    sudo: StrictBool | None = None
+    stdout: Output = Output.SHOW
+    stderr: Output = Output.SHOW
+
+    @model_validator(mode="after")
+    def shaped(self) -> Self:
+        if self.shell and not isinstance(self.run, str):
+            raise ValueError("shell applies only when run is a string")
+        return self
+
+    def command(self) -> Command:
+        argv = (
+            (self.shell or "sh", "-c", self.run)
+            if isinstance(self.run, str)
+            else tuple(self.run)
+        )
+        return Command(argv, self.stdout, self.stderr, self.sudo)
+
+
 class PackageConfig(BaseModel):
     """A whole `.install.toml`."""
 
@@ -267,7 +327,7 @@ class PackageConfig(BaseModel):
     modes: dict[NonEmpty, Mode] = {}
     ignore: list[NonEmpty] = []
     rules: list[RuleConfig] = []
-    post: list[Annotated[list[NonEmpty], Field(min_length=1)]] = []
+    post: list[PostConfig] = []
 
     def package(self, name: str) -> Package:
         return Package(
@@ -284,7 +344,7 @@ class PackageConfig(BaseModel):
             rules=tuple(
                 Rule(tuple(rule.paths), rule.write, rule.check) for rule in self.rules
             ),
-            post=tuple(tuple(cmd) for cmd in self.post),
+            post=tuple(c.command() for c in self.post),
         )
 
 
@@ -733,20 +793,25 @@ def preflight(pending: list[Change]) -> list[str]:
     return problems
 
 
-def post_commands(packages: list[Package]) -> dict[tuple[str, ...], list[str]]:
+def post_commands(packages: list[Package]) -> dict[Command, list[str]]:
     """Post-install commands to run, deduped, in declaration order.
 
     Two packages that both drop systemd units both ask for a daemon-reload.
     Running it once is the same outcome and a far shorter log, so identical
     resolved argv collapse, remembering every package that asked for it.
     """
-    wanted: dict[tuple[str, ...], list[str]] = {}
+    commands: dict[tuple[str, ...], Command] = {}
+    askers: dict[tuple[str, ...], list[str]] = {}
     for package in packages:
         for cmd in package.post:
-            wanted.setdefault(tuple(package.privileged(list(cmd))), []).append(
-                package.name
+            sudo = package.sudo if cmd.sudo is None else cmd.sudo
+            argv = ("sudo", *cmd.argv) if sudo else cmd.argv
+            resolved = Command(argv, cmd.stdout, cmd.stderr, sudo)
+            commands[argv] = (
+                commands[argv].merge(resolved) if argv in commands else resolved
             )
-    return wanted
+            askers.setdefault(argv, []).append(package.name)
+    return {commands[argv]: names for argv, names in askers.items()}
 
 
 def run_post(packages: list[Package], *, dry_run: bool) -> None:
@@ -765,9 +830,9 @@ def run_post(packages: list[Package], *, dry_run: bool) -> None:
         return
     section("Afterwards" + (" (would run)" if dry_run else ""))
     for cmd, asked in wanted.items():
-        console.print(f"  {escape(' '.join(cmd))}  [dim]({', '.join(asked)})[/]")
+        console.print(f"  {escape(' '.join(cmd.argv))}  [dim]({', '.join(asked)})[/]")
         if not dry_run:
-            run(list(cmd))
+            run(list(cmd.argv), stdout=cmd.stdout, stderr=cmd.stderr)
 
 
 def install_file(entry: Entry) -> Write:
@@ -806,27 +871,43 @@ def install_file(entry: Entry) -> Write:
     return write
 
 
-def run(cmd: list[str], *, dry_run: bool = False) -> None:
-    """Run one command, its output shown only with -v or when it fails. Captured
-    output does not hide sudo's password prompt, which reads /dev/tty."""
+def run(
+    cmd: list[str],
+    *,
+    dry_run: bool = False,
+    stdout: Output = Output.SHOW,
+    stderr: Output = Output.SHOW,
+) -> None:
+    """Run one command. A shown stream goes straight to stderr; a hidden one is
+    captured and printed only with -v or when the command fails. Capturing does
+    not hide sudo's password prompt, which reads /dev/tty."""
     log.debug("spawn: %s", " ".join(cmd))
     if dry_run:
         return
+
+    def sink(output: Output) -> int | TextIO:
+        return subprocess.PIPE if output is Output.HIDE else sys.stderr
+
     done = subprocess.run(
         cmd,
         check=False,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
+        stdout=sink(stdout),
+        stderr=sink(stderr),
         text=True,
         timeout=SPAWN_TIMEOUT,
     )
-    output = done.stdout.strip()
+    hidden = [
+        line
+        for captured in (done.stdout, done.stderr)
+        if captured
+        for line in captured.strip().splitlines()
+    ]
     if done.returncode != 0:
         log.error("failed (exit %d): %s", done.returncode, " ".join(cmd))
-        for line in output.splitlines():
+        for line in hidden:
             log.error("  %s", line)
         done.check_returncode()
-    for line in output.splitlines():
+    for line in hidden:
         log.debug("  %s", line)
 
 

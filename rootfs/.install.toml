@@ -1,24 +1,6 @@
 target = "/"
 owner = "root:root"
 sudo = true
-post = [
-  ["systemctl", "daemon-reload"],
-  ["systemd-hwdb", "update"],
-  ["udevadm", "control", "--reload"],
-  ["sysctl", "--system"],
-  [
-    "sh",
-    "-c",
-    "systemctl disable --quiet nvidia-persistenced.service nvidia-powerd.service 2>/dev/null || true",
-  ],
-  # docker.service waits for network-online.target and with it holds up the
-  # desktop; the socket starts the daemon on first use instead.
-  [
-    "sh",
-    "-c",
-    "systemctl cat docker.socket >/dev/null 2>&1 || exit 0; systemctl disable --quiet docker.service && systemctl enable --quiet docker.socket",
-  ],
-]
 
 [modes]
 # sudo refuses a snippet with wider permissions, and git records only the
@@ -32,3 +14,30 @@ write = "atomic"
 [[rules]]
 paths = ["etc/sudoers.d/"]
 validate = "sudoers"
+
+# `run` is an argv list, or a string run through `shell -c` (`shell` defaults
+# to "sh"). `sudo` overrides the package's for one command. Each command's
+# `stdout` and `stderr` is "show" (the default) or "hide"; a hidden stream
+# still prints with -v, and in full when the command fails.
+
+[[post]]
+run = ["systemctl", "daemon-reload"]
+
+[[post]]
+run = ["systemd-hwdb", "update"]
+
+[[post]]
+run = ["udevadm", "control", "--reload"]
+
+[[post]]
+# Prints every key it applies.
+run = ["sysctl", "--system"]
+stdout = "hide"
+
+[[post]]
+run = "systemctl disable --quiet nvidia-persistenced.service nvidia-powerd.service 2>/dev/null || true"
+
+[[post]]
+# docker.service waits for network-online.target and with it holds up the
+# desktop; the socket starts the daemon on first use instead.
+run = "systemctl cat docker.socket >/dev/null 2>&1 || exit 0; systemctl disable --quiet docker.service && systemctl enable --quiet docker.socket"

@@ -62,6 +62,9 @@ automatically dead; see `.docs/kitty/`.
   `sysctl --system` for `rootfs`), for every selected package rather than only
   those that changed, because a run that installs a unit and then dies before
   reloading would otherwise leave the next run reporting nothing to do.
+  Each is a `[[post]]` table: `run` is an argv list or a string for
+  `shell -c` (`sh` by default), `sudo` overrides the package's, and `stdout`
+  / `stderr` can be `"hide"`, which still prints with `-v` or on failure.
   `./install.py --dry-run` (or `task check`) reports what would change across
   every package, `-v` also lists what is already up to date and every command;
   bare `task` only lists tasks and copies nothing.
