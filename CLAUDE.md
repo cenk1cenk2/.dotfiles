@@ -73,6 +73,9 @@ automatically dead; see `.docs/kitty/`.
   links, stale system files, enablement of retired units, networkd on a
   NetworkManager host). It is a dry run by default; `./cleanup.py -y` applies.
   Run it on each machine after pulling, and again when the script changes.
+  Each chunk is a `Migration` subclass listed in `MIGRATIONS`;
+  `./cleanup.py --list` names them, `./cleanup.py -y <name>` runs only those.
+  A new kind of cleanup is a new subclass, not another step in an existing one.
   It never installs or removes packages: it prints the `yay` commands instead,
   for what the adopted `pacman/*.txt` lists are missing (a list counts once
   more than half of it is installed) and for packages in
@@ -81,9 +84,10 @@ automatically dead; see `.docs/kitty/`.
 - **Every retirement records its cleanup in the same commit.** Neither stow,
   `install.py` nor yay deletes anything, so a removal that only edits the repo
   leaves every machine that already deployed it carrying the old copy:
-  - a stowed file removed or renamed: a `stale(...)` entry in `USER_PATHS`
-  - a file `install.py` copied under `/`: an entry in `SYSTEM_PATHS`
-  - a user unit that no longer ships: its enablement in `drop_enablement`
+  - a stowed file removed or renamed: a `stale(...)` entry in
+    `RetiredLinks.entries`
+  - a file `install.py` copied under `/`: an entry in `SystemLeftovers.entries`
+  - a user unit that no longer ships: its name in `RetiredUnits.units`
   - a package dropped from every `pacman/*.txt` list: a line in `removed.log`.
     Moving a package between lists is not a removal.
 
