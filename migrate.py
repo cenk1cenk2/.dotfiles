@@ -63,7 +63,9 @@ REPOS = (REPO, HOME / ".dotfiles")
 USER_UNITS = HOME / ".config/systemd/user"
 FONTS = HOME / ".local/share/fonts"
 # The only trees an entry may sit in: what stow deploys and what install.py
-# copies. Anything else on the system is not this repo's to remove.
+# copies. With CRITICAL and CONTAINERS below this catches truncated and
+# mistyped paths; it cannot tell a wrong entry from a right one, so every
+# entry still needs review.
 ROOTS = (HOME, Path("/etc"), Path("/usr/local"))
 # Directories that hold many owners' files: an entry may sit inside one, never
 # be one or an ancestor of one.
@@ -110,6 +112,22 @@ CRITICAL = tuple(
         "/etc/mkinitcpio.d",
         "~/.ssh",
         "~/.gnupg",
+        "/etc/ssh",
+        "/etc/nsswitch.conf",
+        "/etc/login.defs",
+        "/etc/pam.conf",
+        "/etc/sudo.conf",
+        "/etc/greetd",
+        "/etc/NetworkManager/system-connections",
+        "/etc/mkinitcpio.conf.d",
+        "/etc/kernel",
+        "/etc/cmdline.d",
+        "/etc/ld.so.cache",
+        "/etc/machine-id",
+        "/etc/passwd-",
+        "/etc/shadow-",
+        "/etc/systemd/system/default.target",
+        "/etc/systemd/system/display-manager.service",
     )
 )
 
@@ -147,6 +165,8 @@ def refusal(path: Path) -> str | None:
         return "a glob, not a path"
     if path.name.endswith((".wants", ".requires")):
         return "a whole enablement directory"
+    if path.parent.name.endswith((".wants", ".requires")):
+        return "an enablement link; list the unit under [units] instead"
     # The leaf stays as written, since a stow link resolves into the repo by
     # design; a symlinked parent is followed, so a path cannot reach somewhere
     # else through one.
@@ -157,7 +177,7 @@ def refusal(path: Path) -> str | None:
             return "authentication or boot config is never removed here"
         if any(candidate.is_relative_to(repo) for repo in REPOS):
             return "inside the repo, which git owns"
-        protected = (Path("/"), HOME, *CONTAINERS)
+        protected = (Path("/"), HOME, *CONTAINERS, *CRITICAL, *REPOS)
         if any(candidate == p or p.is_relative_to(candidate) for p in protected):
             return "a protected directory or one of its ancestors"
     return None
@@ -176,6 +196,7 @@ NonEmpty = Annotated[StrictStr, StringConstraints(min_length=1)]
 # field of that name would shadow inside its model.
 Day = Annotated[date, Strict()]
 Unit = Annotated[StrictStr, StringConstraints(pattern=r"^[^/\s]+\.[a-z]+$")]
+VENDOR_UNITS = Path("/usr/lib/systemd/system")
 ESSENTIAL = (
     "systemd-",
     "dbus",
@@ -230,7 +251,13 @@ class Units(BaseModel):
         """Only units install.py placed: removing the enablement of one the
         system ships would cost logins, the network or the bus."""
         for unit in units:
-            if unit.startswith(ESSENTIAL):
+            # A unit a package ships sits under /usr/lib; install.py only ever
+            # places them in /etc. The prefixes cover hosts without the package.
+            template = unit.split("@", 1)[0] + "@." + unit.rsplit(".", 1)[-1]
+            shipped = (VENDOR_UNITS / unit).exists() or (
+                "@" in unit and (VENDOR_UNITS / template).exists()
+            )
+            if shipped or unit.startswith(ESSENTIAL):
                 raise ValueError(f"{unit}: a system-owned unit, never disabled here")
         return units
 
