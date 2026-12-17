@@ -1,0 +1,7 @@
+# Plugins
+
+- **`plugins` in `hypr/definitions.lua` is the list of wanted plugins**, and `task hyprland:plugins` makes hyprpm match it: it rebuilds against the running Hyprland when hyprpm's ABI hash is stale, adds missing repositories, enables listed plugins, disables unlisted ones, then reloads. `-- -n` prints the hyprpm commands instead. An unlisted repository is only disabled, never removed.
+- **The sync is a manual step, not part of `task deploy`.** hyprpm writes `/var/cache/hyprpm/$USER` through `sudo` and builds against the running compositor, so it needs a terminal inside a Hyprland session. A pacman hook cannot do it either: it runs as root, and the old Hyprland is still the running one.
+- **After a Hyprland upgrade, run `task hyprland:plugins`** once the new Hyprland is running. Until then `hyprpm reload` at login refuses the stale build and shows an "Outdated headers" notification; the desktop works without the plugin. A rebuild of the same version that keeps the ABI hash needs nothing.
+- **Plugin settings, gestures and binds live in `hypr/plugins.lua`, behind `if plugin.<name>`.** The plugin is loaded by `hyprpm reload` from `99-autostart.lua`, after the first config pass, and reloads the config itself, so its table only exists on the second pass. Unguarded, a missing plugin is a Lua error that stops the rest of the config.
+- **hymission** is the Mission Control overview, on a 3-finger vertical swipe. Its build also installs `hymission-search-input` into `~/.local/bin`, outside anything stow manages.

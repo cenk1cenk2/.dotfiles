@@ -143,4 +143,9 @@ M.agents = "~/.config/hypr/scripts/agents.py"
 M.speech = [[zsh -c '~/.config/wayland/scripts/speech.py "$@"' zsh]]
 M.copywriter = [[zsh -c '~/.config/wayland/scripts/copywriter.py "$@"' zsh]]
 
+-- hyprpm plugins; `task hyprland:plugins` brings hyprpm's state in line
+M.plugins = {
+  { name = "hymission", url = "https://github.com/gfhdhytghd/hymission" },
+}
+
 return M

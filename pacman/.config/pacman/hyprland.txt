@@ -6,6 +6,7 @@ hyprland-qt-support
 hyprlock
 hyprpaper
 hyprpicker
+hyprpm
 hyprpolkitagent
 hyprpwcenter
 hyprshutdown

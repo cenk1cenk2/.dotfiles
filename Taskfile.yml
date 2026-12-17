@@ -19,6 +19,11 @@ tasks:
     cmds:
       - ./migrate.py {{ .CLI_ARGS }}
 
+  hyprland:plugins:
+    desc: Bring hyprpm in line with `plugins` in hypr/definitions.lua; `task hyprland:plugins -- -n` dry-runs.
+    cmds:
+      - ~/.config/hypr/scripts/plugins.py {{ .CLI_ARGS }}
+
   plan:
     label: "plan: {{ .to }} -> {{ .CLI_ARGS }}"
     desc: Dry-run named packages, e.g. `task plan -- kitty waybar`.
