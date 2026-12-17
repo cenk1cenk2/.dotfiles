@@ -92,7 +92,7 @@ class Plugins:
             self.log.info("would run: hyprpm %s", " ".join(args))
             return
         self.log.info("hyprpm %s", " ".join(args))
-        # add asks "Are you sure? [Y/n]" on stdin; sudo reads its password from the tty.
+        # add and remove ask "Are you sure? [Y/n]" on stdin; sudo reads its password from the tty.
         proc = subprocess.run(
             ["hyprpm", *args], input="y\n" if confirm else None, text=True, check=False
         )
@@ -108,6 +108,12 @@ class Plugins:
             )
 
         wanted = self.wanted()
+        wanted_urls = {plugin.url for plugin in wanted}
+        # Before update, which would otherwise rebuild repositories about to go.
+        for repo in self.installed():
+            if repo.url not in wanted_urls:
+                self.hyprpm("remove", repo.url, confirm=True)
+
         if not self.headers_current():
             self.hyprpm("update")
 
