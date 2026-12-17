@@ -17,7 +17,7 @@ if plugin.hymission then
     plugin = {
       hymission = {
         workspace_strip_thickness = 360,
-        workspace_strip_force_show = 1,
+        workspace_strip_force_show = 0,
         niri_mode = 1,
         gesture_close_restores_focus = 0,
 
