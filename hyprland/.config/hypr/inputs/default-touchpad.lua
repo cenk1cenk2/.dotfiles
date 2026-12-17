@@ -49,6 +49,14 @@ hl.device({
   scroll_factor = 0.5,
 })
 
+-- apple magic trackpad; reads as "magic-trackpad-mouse" until hid_magicmouse binds
+hl.device({
+  name = "magic-trackpad",
+  accel_profile = "flat",
+  sensitivity = 0.5,
+  scroll_factor = 1.0,
+})
+
 hl.device({
   name = "kensington-orbit-wireless-tb-mouse",
   middle_button_emulation = true,
