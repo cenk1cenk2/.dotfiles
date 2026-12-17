@@ -12,7 +12,10 @@ one into an `ANY` disable rule.
 
 `--reveal` lifts the `no_screen_share` rules `screen-share.lua` keeps, so a
 remote desktop stream shows the windows a screen share hides; that display's
-`stop` puts them back."""
+`stop` puts them back.
+
+`~/.config/hypr/virtual-display.toml` sets defaults per display name, and per
+`SUNSHINE_CLIENT_NAME` under it; a flag wins over both."""
 
 from __future__ import annotations
 
@@ -25,7 +28,54 @@ from pathlib import Path
 import click
 from dotlib.cli import create_logger
 from dotlib.waybar import watch
+from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+    TomlConfigSettingsSource,
+)
+
 from lib import Hyprctl
+
+
+class Mode(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    width: int | None = None
+    height: int | None = None
+    fps: int | None = None
+    scale: float | None = None
+
+
+class Display(Mode):
+    reveal: bool = False
+    clients: dict[str, Mode] = {}
+
+
+class Settings(BaseSettings):
+    """`~/.config/hypr/virtual-display.toml`, one `[displays.<name>]` table per
+    virtual display, with `[displays.<name>.clients.<client>]` tables under it."""
+
+    model_config = SettingsConfigDict(
+        extra="forbid",
+        env_prefix="VIRTUAL_DISPLAY_",
+        env_nested_delimiter="__",
+        toml_file=Path.home() / ".config/hypr/virtual-display.toml",
+    )
+
+    displays: dict[str, Display] = {}
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        return init_settings, env_settings, TomlConfigSettingsSource(settings_cls)
 
 
 class VirtualDisplay:
@@ -114,15 +164,16 @@ class VirtualDisplay:
         return int(value) if value else default
 
     @staticmethod
-    def client_scale(scales: tuple[str, ...], default: float) -> float:
-        """The scale for SUNSHINE_CLIENT_NAME out of `NAME=SCALE` pairs."""
-        client = os.environ.get("SUNSHINE_CLIENT_NAME")
-        for pair in scales:
-            name, _, scale = pair.partition("=")
-            if name == client:
-                return float(scale)
+    def configured(name: str) -> tuple[Display, Mode]:
+        """The display's table and its SUNSHINE_CLIENT_NAME table, empty when unset."""
+        try:
+            display = Settings().displays.get(name, Display())
+        except ValidationError as e:
+            raise click.ClickException(f"virtual-display.toml: {e}") from e
 
-        return default
+        return display, display.clients.get(
+            os.environ.get("SUNSHINE_CLIENT_NAME", ""), Mode()
+        )
 
     @click.group(context_settings={"help_option_names": ["-h", "--help"]})
     @click.option("-v", "--verbose", is_flag=True, help="Enable debug logging.")
@@ -135,14 +186,7 @@ class VirtualDisplay:
     @click.option("--width", type=int, help="Defaults to SUNSHINE_CLIENT_WIDTH.")
     @click.option("--height", type=int, help="Defaults to SUNSHINE_CLIENT_HEIGHT.")
     @click.option("--fps", type=int, help="Defaults to SUNSHINE_CLIENT_FPS.")
-    @click.option("--scale", type=float, default=1.0, show_default=True)
-    @click.option(
-        "--client-scale",
-        "client_scales",
-        multiple=True,
-        metavar="NAME=SCALE",
-        help="Scale for the client named in SUNSHINE_CLIENT_NAME; repeatable.",
-    )
+    @click.option("--scale", type=float, help="Defaults to 1.")
     @click.option(
         "--reveal",
         is_flag=True,
@@ -153,18 +197,27 @@ class VirtualDisplay:
         width: int | None,
         height: int | None,
         fps: int | None,
-        scale: float,
-        client_scales: tuple[str, ...],
+        scale: float | None,
         reveal: bool,
     ):
         """Create the virtual monitor at the given mode and focus it."""
         cls = VirtualDisplay
+        display, client = cls.configured(name)
         VirtualDisplay(Hyprctl(), name).start(
-            width or cls.client_value("WIDTH", cls.DEFAULT_WIDTH),
-            height or cls.client_value("HEIGHT", cls.DEFAULT_HEIGHT),
-            fps or cls.client_value("FPS", cls.DEFAULT_FPS),
-            cls.client_scale(client_scales, scale),
-            reveal,
+            width
+            or client.width
+            or display.width
+            or cls.client_value("WIDTH", cls.DEFAULT_WIDTH),
+            height
+            or client.height
+            or display.height
+            or cls.client_value("HEIGHT", cls.DEFAULT_HEIGHT),
+            fps
+            or client.fps
+            or display.fps
+            or cls.client_value("FPS", cls.DEFAULT_FPS),
+            scale or client.scale or display.scale or 1.0,
+            reveal or display.reveal,
         )
 
     @cli.command("stop")

@@ -1,0 +1,19 @@
+# Defaults for virtual-display.py start, one table per display name, with a
+# table per Sunshine client under it, matched on SUNSHINE_CLIENT_NAME. A flag
+# wins over the client, the client over the display, the display over the
+# client's own SUNSHINE_CLIENT_WIDTH / HEIGHT / FPS.
+#
+#   width, height, fps, scale   the mode; display and client tables
+#   reveal                      show windows screen shares hide; display only
+
+[displays.SUNSHINE]
+reveal = true
+
+[displays.SUNSHINE.clients.emanet]
+scale = 1.66667
+
+[displays.SUNSHINE.clients.bat]
+scale = 1.66667
+
+[displays.SUNSHINE.clients.honor-magicpad4]
+scale = 1.875
