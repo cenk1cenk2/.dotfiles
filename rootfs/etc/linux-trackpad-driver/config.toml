@@ -18,3 +18,4 @@ quiet_click = false
 # Fires at sensitivity + offset.
 force_offset = 100
 force_1 = "middle"
+force_3 = "ctrl+w"
