@@ -53,7 +53,7 @@ hl.device({
 hl.device({
   name = "apple-inc.-magic-trackpad",
   accel_profile = "flat",
-  sensitivity = 0.5,
+  sensitivity = 0.9,
   scroll_factor = 1.0,
 })
 
