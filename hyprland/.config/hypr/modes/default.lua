@@ -329,3 +329,28 @@ hl.gesture({
   direction = "up",
   action = toggle_scratch_window,
 })
+
+-- browser tab keys; tmux binds the same pair to its windows
+local function switch_tab(mods)
+  local active = hl.get_active_window()
+  if not active then
+    return
+  end
+
+  hl.dispatch(hl.dsp.send_shortcut({ mods = mods, key = "Tab", window = "address:" .. active.address }))
+end
+
+hl.gesture({
+  fingers = 4,
+  direction = "left",
+  action = function()
+    switch_tab("CTRL SHIFT")
+  end,
+})
+hl.gesture({
+  fingers = 4,
+  direction = "right",
+  action = function()
+    switch_tab("CTRL")
+  end,
+})
