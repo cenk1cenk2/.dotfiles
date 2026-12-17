@@ -51,7 +51,7 @@ hl.device({
 
 -- apple magic trackpad; reads as "magic-trackpad-mouse" until hid_magicmouse binds
 hl.device({
-  name = "magic-trackpad",
+  name = "apple-inc.-magic-trackpad",
   accel_profile = "flat",
   sensitivity = 0.5,
   scroll_factor = 1.0,
