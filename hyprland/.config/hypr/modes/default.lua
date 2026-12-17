@@ -101,7 +101,10 @@ hl.bind(("%s + CTRL + SHIFT + down"):format(d.mod), hl.dsp.workspace.move({ moni
 
 -- Alt-Tab and Super-Tab
 hl.bind("ALT + Tab", hl.dsp.focus({ workspace = "previous" }))
-hl.bind(("%s + Tab"):format(d.mod), hl.dsp.exec_cmd("~/.config/hypr/scripts/window.py switch"))
+-- plugins.lua takes Super-Tab while hymission is loaded
+if not (hl.plugin and hl.plugin.hymission) then
+  hl.bind(("%s + Tab"):format(d.mod), hl.dsp.exec_cmd("~/.config/hypr/scripts/window.py switch"))
+end
 
 -- Layout controls (matching Sway)
 hl.bind(("%s + x"):format(d.mod), hl.dsp.layout("preselect l")) -- preselect horizontal split
