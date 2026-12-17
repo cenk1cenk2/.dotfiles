@@ -100,7 +100,15 @@ hl.bind(("%s + CTRL + SHIFT + up"):format(d.mod), hl.dsp.workspace.move({ monito
 hl.bind(("%s + CTRL + SHIFT + down"):format(d.mod), hl.dsp.workspace.move({ monitor = "d" }))
 
 -- Alt-Tab and Super-Tab
-hl.bind("ALT + Tab", hl.dsp.focus({ workspace = "previous" }))
+hl.bind("ALT + Tab", function()
+  local urgent = hl.get_urgent_window()
+  if urgent then
+    hl.dispatch(hl.dsp.focus({ window = "address:" .. urgent.address }))
+    return
+  end
+
+  hl.dispatch(hl.dsp.focus({ workspace = "previous" }))
+end)
 -- plugins.lua takes Super-Tab while hymission is loaded
 if not (hl.plugin and hl.plugin.hymission) then
   hl.bind(("%s + Tab"):format(d.mod), hl.dsp.exec_cmd("~/.config/hypr/scripts/window.py switch"))
