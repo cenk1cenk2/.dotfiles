@@ -66,6 +66,7 @@ libpulse
 libva-utils
 linux-firmware
 linux-headers
+linux-trackpad-driver-bin
 linux-zen
 linux-zen-headers
 lshw

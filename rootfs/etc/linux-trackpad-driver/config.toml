@@ -1,0 +1,20 @@
+# linux-trackpad-driver, Apple Magic Trackpad. Omitted keys take the driver's
+# defaults: https://github.com/aaronroquefonseca/linux-trackpad-driver/blob/main/config/default.toml
+#
+# The package owns this path, so on a host that gets this file before the
+# package, install it with --overwrite /etc/linux-trackpad-driver/config.toml.
+# A separate path does not work: the resume sleep hook reads only this one.
+schema_version = 1
+enhanced_clicks = true
+
+[click]
+sensitivity = 64
+
+[haptics]
+haptic = 4
+quiet_click = false
+
+[force]
+# Fires at sensitivity + offset.
+force_offset = 100
+force_1 = "middle"

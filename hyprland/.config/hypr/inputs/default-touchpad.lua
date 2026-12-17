@@ -57,6 +57,15 @@ hl.device({
   scroll_factor = 1.0,
 })
 
+-- linux-trackpad-driver grabs the magic trackpad and re-emits it through its
+-- virtual device, so the block above only matches while the daemon is down
+hl.device({
+  name = "linux-trackpad-driver",
+  accel_profile = "flat",
+  sensitivity = 0.75,
+  scroll_factor = 1.0,
+})
+
 hl.device({
   name = "kensington-orbit-wireless-tb-mouse",
   middle_button_emulation = true,

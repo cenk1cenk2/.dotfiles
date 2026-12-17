@@ -38,6 +38,10 @@ stdout = "hide"
 run = "systemctl disable --quiet nvidia-persistenced.service nvidia-powerd.service 2>/dev/null || true"
 
 [[post]]
+# The package ships its units disabled, and the daemon reads its config only at start.
+run = "systemctl cat linux-trackpad-driver.service >/dev/null 2>&1 || exit 0; systemctl enable --quiet linux-trackpad-driver.service && systemctl restart linux-trackpad-driver.service"
+
+[[post]]
 # docker.service waits for network-online.target and with it holds up the
 # desktop; the socket starts the daemon on first use instead.
 run = "systemctl cat docker.socket >/dev/null 2>&1 || exit 0; systemctl disable --quiet docker.service && systemctl enable --quiet docker.socket"
