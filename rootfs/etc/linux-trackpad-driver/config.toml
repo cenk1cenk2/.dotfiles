@@ -8,7 +8,7 @@ schema_version = 1
 enhanced_clicks = true
 
 [click]
-sensitivity = 50
+sensitivity = 75
 # Release at sensitivity - margin; a wider gap keeps the button held under a resting finger.
 margin = 2
 
@@ -18,6 +18,6 @@ quiet_click = false
 
 [force]
 # Fires at sensitivity + offset.
-force_offset = 106
+force_offset = 100
 force_1 = "middle"
 force_3 = "ctrl+w"
