@@ -8,7 +8,7 @@ schema_version = 1
 enhanced_clicks = true
 
 [click]
-sensitivity = 75
+sensitivity = 50
 # Release at sensitivity - margin; a wider gap keeps the button held under a resting finger.
 margin = 2
 
