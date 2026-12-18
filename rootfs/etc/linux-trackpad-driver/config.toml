@@ -8,7 +8,7 @@ schema_version = 1
 enhanced_clicks = true
 
 [click]
-sensitivity = 64
+sensitivity = 56
 
 [haptics]
 haptic = 4
