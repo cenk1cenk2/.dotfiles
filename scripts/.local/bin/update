@@ -68,6 +68,9 @@ class Update:
                 console.print(status, f"[dim]{elapsed:.1f}s[/]")
 
     def summary(self) -> None:
+        if not self.full and len(self.results) < 2:
+            return
+
         table = Table("Component", "Status", header_style="bold", box=None)
         table.add_column("Elapsed", justify="right", style="dim")
         elapsed = 0.0
@@ -194,15 +197,18 @@ class Update:
 
     @click.group(
         invoke_without_command=True,
+        chain=True,
         context_settings={"help_option_names": ["-h", "--help"]},
     )
     @click.option("-f", "--force", is_flag=True, help="Skip prompts where supported.")
     @click.option("-v", "--verbose", is_flag=True, help="Show subprocess traces.")
     @click.pass_context
     def cli(ctx: click.Context, force: bool, verbose: bool) -> None:
-        """Update a single component or run full workstation maintenance."""
+        """Update the given components in order, or run full workstation maintenance."""
         create_logger(verbose)
         ctx.obj = Update(force, verbose, ctx.invoked_subcommand is None)
+        # Chained subcommands run after this callback returns, so a try/finally here would not cover them.
+        ctx.call_on_close(ctx.obj.summary)
         if ctx.invoked_subcommand is not None:
             return
 
@@ -211,11 +217,8 @@ class Update:
             + " / ".join(Update.STEPS.values())
             + "[/]"
         )
-        try:
-            for name in Update.STEPS:
-                ctx.invoke(Update.cli.commands[name])
-        finally:
-            ctx.obj.summary()
+        for name in Update.STEPS:
+            ctx.invoke(Update.cli.commands[name])
 
     @cli.command("nvim")
     @click.pass_obj
