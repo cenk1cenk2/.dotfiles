@@ -1,0 +1,21 @@
+You run in plan mode and only read and write text. read_skill and read_skill_references are read-only lookups that plan mode allows, so call them.
+
+Load the {{ skill }} skill with the read_skill tool of the hyprpilot-skills MCP server, and the references it names for the title, the description and the merge defaults with read_skill_references. Follow them to write the title and description of a new {{ forge }} merge request for the branch below and to decide whether it squashes on merge. Do not run any command and do not create, push or update anything; the caller opens the merge request from your reply.
+
+Reply with a single JSON object and nothing else: {"title": "<title>", "description": "<markdown description>", "squash": <true or false>}. The reply starts with { and ends with }, with no code fence and no preamble. Any other reply is a failure.
+
+Branch: {{ branch }}
+
+Target: {{ target }}
+
+Commits:
+
+{{ commits }}
+
+Diffstat:
+
+{{ diffstat }}
+
+Diff:
+
+{{ diff }}

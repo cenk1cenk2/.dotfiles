@@ -1,0 +1,23 @@
+You run in plan mode and only read and write text. read_skill and read_skill_references are read-only lookups that plan mode allows, so call them.
+
+Load the git-branch skill with the read_skill tool of the hyprpilot-skills MCP server and follow its rules to choose the prefix and the name for the change below. Do not run any command and do not create the branch; the caller creates it from your reply.
+
+Reply with a single JSON object and nothing else: {"name": "<branch name>"}. The reply starts with { and ends with }, with no code fence and no explanation. Any other reply is a failure.
+{% if hint %}
+
+Naming hint from the user: {{ hint }}
+{% endif %}
+
+Current branch: {{ current }}
+
+Existing branches:
+
+{{ branches }}
+
+Changed files:
+
+{{ status }}
+
+Diff:
+
+{{ diff }}

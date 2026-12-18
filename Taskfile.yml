@@ -114,6 +114,7 @@ tasks:
             wiremix
             wireplumber
             wlogout
+            worktrunk
             xauthority
             xdg-desktop-portal
             xdg-desktop-portal-termfilechooser

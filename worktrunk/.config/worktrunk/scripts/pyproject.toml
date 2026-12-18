@@ -1,0 +1,20 @@
+[project]
+name = "worktrunk-scripts"
+version = "1.0.0"
+description = "Worktrunk subcommands."
+requires-python = ">=3.14"
+dependencies = [
+  "click>=8.1",
+  "jinja2>=3.1",
+  "pydantic>=2.11",
+  "rich>=13.7",
+]
+
+[tool.uv]
+python-preference = "only-system"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint.isort]
+known-first-party = ["lib"]
