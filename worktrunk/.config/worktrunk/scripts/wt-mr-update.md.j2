@@ -1,0 +1,40 @@
+You run in plan mode and only read and write text. read_skill and read_skill_references are read-only lookups that plan mode allows, so call them.
+
+Load the {{ skill }} skill with the read_skill tool of the hyprpilot-skills MCP server, and the references it names for the title and the description with read_skill_references. The branch below already has an open {{ forge }} merge request and has changed since its description was written. Follow the skill to rewrite the title and description so they describe everything the branch does now: keep what still holds, including any template structure and issue trailers, replace what the branch no longer does, and add what is new. Do not run any command and do not create, push or update anything; the caller updates the merge request from your reply.
+
+Reply with a single JSON object and nothing else: {"title": "<title>", "description": "<markdown description>"}. The reply starts with { and ends with }, with no code fence and no preamble. Any other reply is a failure.
+
+Merge request: {{ url }}
+
+Current title: {{ title }}
+
+Current description:
+
+{{ description }}
+{% if previous %}
+
+The current title and description were written against {{ previous }}. Changed since then:
+
+{{ changed_commits }}
+
+{{ changed_diff }}
+{% else %}
+
+Nothing new was pushed since the current title and description were written; bring them in line with the whole branch below.
+{% endif %}
+
+Branch: {{ branch }}
+
+Target: {{ target }}
+
+Commits:
+
+{{ commits }}
+
+Diffstat:
+
+{{ diffstat }}
+
+Diff:
+
+{{ diff }}

@@ -1,0 +1,15 @@
+{
+  "mcp": {
+    "enabled": true,
+    "harness": { "enabled": false },
+    "serve": { "enabled": false },
+    "skills": {
+      "dirs": [
+        { "$patch": "replace" },
+        { "dir": "~/.agents/skills/common", "include": ["github-pr-create", "hyprpilot-skills"] },
+        { "dir": "~/.agents/skills/personal", "include": ["gitlab-mr-create"] }
+      ]
+    }
+  },
+  "mcps": [{ "$patch": "replace" }]
+}

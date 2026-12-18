@@ -1,0 +1,11 @@
+{
+  "mcp": {
+    "enabled": true,
+    "harness": { "enabled": false },
+    "serve": { "enabled": false },
+    "skills": {
+      "dirs": [{ "$patch": "replace" }, { "dir": "~/.agents/skills/common", "include": ["git-commit", "hyprpilot-skills"] }]
+    }
+  },
+  "mcps": [{ "$patch": "replace" }]
+}
