@@ -38,24 +38,29 @@
   (front inputs 1/2, line 3/4) read exact zeros in Nota's own meters while
   PipeWire delivered signal, and its Main pair landed on outputs 1 and 3. A
   `stream.rules` `audio.position` override does not rename a Pulse client's
-  channels. `pipewire-pulse.conf.d/nota.conf` therefore builds Nota's own
-  devices from loopbacks:
+  channels. `pipewire.conf.d/nota.conf` therefore creates Nota's own
+  devices as two null-sink nodes in the PipeWire daemon:
   - **Out** (`nota_main`): stereo FL/FR into Scarlett outputs 1/2.
   - **In** (`nota_in`): six channels named exactly `FL FLC FC FR FRC RC`,
     so they pair 1:1 with Nota's stream: In 1/2 = Scarlett front inputs
     1/2, In 3/4 = S/PDIF (the Kemper), In 5/6 = desktop playback (the
     EasyEffects sink, before its processing; Nota itself plays through
-    Out, so it is not in there). Three feed loopbacks play into a hidden
-    sink `virtual-interface.nota.mix` whose other side is the source; a loopback's
-    playback cannot target a source node directly (it falls back to the
-    default sink).
-  Every Scarlett-facing side is `node.dont-move`, or EasyEffects pulls it
-  into its chains; low `priority.session` and the `90-select.conf`
-  blocklist keep them from becoming defaults. `nota_in` and `nota_main`
-  are what Nota saves as its selected devices, so keep them. Everything
-  else is plumbing named `virtual-interface.<app>.*`, a convention for any
-  such interface: wiremix hides that prefix with one regex filter, and
-  switch-on-connect skips it.
+    Out, so it is not in there).
+  Low `priority.session` and the `90-select.conf` blocklist keep them
+  from becoming defaults. `nota_in` and `nota_main` are what Nota saves as
+  its selected devices, so keep the names. `nota_main`'s sink volume does
+  not reach the Scarlett: a null sink's monitor ports ignore it.
+- **The devices are wired by port links, not loopbacks.** WirePlumber's
+  `nota-links.lua` (loaded by `wireplumber.conf.d/70-nota.conf`) holds the
+  route table and links port to port whenever both ends exist, which covers
+  login order, a replugged Scarlett and an EasyEffects restart. A
+  `libpipewire-module-loopback` does the same job declaratively, but its
+  capture side is a `Stream/Input/Audio` node: waybar's privacy module showed
+  a recording whenever desktop audio played, and EasyEffects pulled the
+  streams into its chains unless each was `node.dont-move`. Port links
+  create no stream nodes. A changed route needs
+  `systemctl --user restart wireplumber`; a changed device needs PipeWire
+  itself restarted, with Nota closed.
 - **Test recordings must be pinned away from EasyEffects.** It moves every
   recording stream onto its mic chain whatever `--target` says, and its gate
   turns a live input into silence. Measure with
