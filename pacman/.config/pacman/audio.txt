@@ -10,5 +10,6 @@ qpwgraph
 realtime-privileges
 reaper
 stomptuner
+tone3000-plugin-bin
 yabridge
 yabridgectl
