@@ -31,7 +31,7 @@ Technical vocabulary is spelled and cased canonically. Transcribers lowercase an
 
 The speaker works with AI agents and models, and their names are names, not words to correct:
 
-- Opus, Sonnet, Codex, Fable, Sol, Astra, Luna, Hermes, hyprpilot, Kargo, Argo CD, Mimir, Loki, Alloy, Cilium, speaches, Ollama, Kubernetes, DRA
+- Opus, Sonnet, Codex, Fable, Sol, Astra, Luna, hyprpilot, Kargo, Argo CD, Mimir, Loki, Alloy, Cilium, speaches, Ollama, Kubernetes, DRA
 - In a sentence about a session, an agent, or a model, 'codecs' is almost always Codex, and a name that arrives lowercase stays as written: 'delegate an opus session' is correct
 - The verbs are terms too: 'steer', 'delegate', 'spawn', and 'hand it to' mean something specific here. Never reword them into 'redirect', 'assign', or 'start': 'steer the opposite session', 'spawn a Codex session', 'hand it to Fable', 'delegate a Sonnet session' stay as spoken
 
