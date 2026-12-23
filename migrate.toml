@@ -223,6 +223,12 @@ paths = [
   "/etc/udev/scripts/wayland-notify-send.sh",
 ]
 
+[[system]]
+reason = "system services notify over the system bus"
+date = 2026-12-23
+stale = false
+paths = ["/etc/udev/scripts/notification.sh"]
+
 # Units that no longer ship, whose enablement links outlive them. A system unit
 # install.py placed also needs its file under [[system]].
 [units]
