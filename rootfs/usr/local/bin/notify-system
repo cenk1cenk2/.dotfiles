@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+
+NAME=${0##*/}
+
+usage() {
+  cat <<EOF
+Shows a desktop notification from any user or system service.
+
+usage: $NAME --title <title> [options]
+
+  --title <title>             Title, required.
+  --body <body>               Text below the title.
+  -u, --urgency <level>       low, normal or critical. Critical gets past Do Not Disturb. [default: normal]
+  -i, --icon <icon>           Icon name or file.
+  -n, --app-icon <icon>       Application icon name or file.
+  -a, --app-name <name>       Application name. [default: system]
+  -t, --expire-time <ms>      Timeout in milliseconds.
+  -c, --category <type>       Notification category.
+  -e, --transient             Do not keep it in the notification centre.
+  -h, --hint <type:name:val>  Extra data for the notification server, repeatable.
+  --help                      This text.
+EOF
+}
+
+fail() {
+  echo "$NAME: $1" >&2
+  echo "try '$NAME --help'" >&2
+  exit 2
+}
+
+args=$(getopt -n "$NAME" -o u:i:n:a:t:c:eh: \
+  -l title:,body:,urgency:,icon:,app-icon:,app-name:,expire-time:,category:,transient,hint:,help -- "$@") || exit 2
+eval set -- "$args"
+
+title=
+body=
+urgency=normal
+app_name=system
+options=()
+
+while true; do
+  case "$1" in
+  --title) title=$2 ;;
+  --body) body=$2 ;;
+  -u | --urgency) urgency=$2 ;;
+  -a | --app-name) app_name=$2 ;;
+  -i | --icon) options+=("string:--icon=$2") ;;
+  -n | --app-icon) options+=("string:--app-icon=$2") ;;
+  -t | --expire-time) options+=("string:--expire-time=$2") ;;
+  -c | --category) options+=("string:--category=$2") ;;
+  -h | --hint) options+=("string:--hint=$2") ;;
+  -e | --transient)
+    options+=("string:--transient")
+    shift
+    continue
+    ;;
+  --help)
+    usage
+    exit 0
+    ;;
+  --)
+    shift
+    break
+    ;;
+  esac
+  shift 2
+done
+
+[ $# -eq 0 ] || fail "unexpected argument: $1"
+[ -n "$title" ] || fail "--title is required"
+case "$urgency" in
+low | normal | critical) ;;
+*) fail "unknown urgency: $urgency" ;;
+esac
+
+exec /usr/bin/dbus-send --system / net.nuetzlich.SystemNotifications.Notify \
+  "string:$title" "string:$body" "string:--urgency=$urgency" "string:--app-name=$app_name" "${options[@]}"

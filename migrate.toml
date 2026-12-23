@@ -261,6 +261,7 @@ removed = [
   "swaylock-effects-git",
   "swayr",
   "sworkstyle",
+  "systembus-notify",
   "wayfreeze-git",
   "wl-gammarelay-rs",
   "ydotool",

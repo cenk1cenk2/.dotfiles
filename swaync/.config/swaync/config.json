@@ -30,11 +30,6 @@
       "state": "enabled",
       "urgency": "Critical",
       "app-name": "Spotify"
-    },
-    "systembus-notify": {
-      "state": "enabled",
-      "override-urgency": "critical",
-      "app-name": "systembus-notify"
     }
   },
   "widgets": ["notifications", "title", "dnd"],

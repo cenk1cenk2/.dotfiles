@@ -1,0 +1,14 @@
+[Unit]
+Description=Desktop notifications from system services
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.config/wayland/scripts/notify_system.py serve
+# Losing the bus ends the process with SIGTERM, which on-failure counts as a clean exit.
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

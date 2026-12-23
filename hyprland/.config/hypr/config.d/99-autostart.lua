@@ -7,6 +7,7 @@ local services = {
   "swaync.service",
   "swayosd.service",
   "overlay.service",
+  "notify-system.service",
   "kanshi.service",
   "clipse.service",
   "poweralertd.service",

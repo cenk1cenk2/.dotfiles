@@ -118,7 +118,6 @@ swappy-git
 swayimg
 swaync
 swayosd
-systembus-notify
 systemd-ukify
 tailscale
 tcpdump

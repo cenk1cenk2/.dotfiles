@@ -4,8 +4,7 @@
 - **Both limits must hold:** available RAM at or below 5% and free swap at or below 10%. It sends SIGTERM there and SIGKILL at half of each. They are percentages, so every host shares one file.
 - **`--sort-by-rss` is required.** The default order follows `oom_score`, and Kubernetes gives its small pods the highest adjustment, so they die first and free nothing.
 - **`--ignore`, not `--avoid`, protects tmux and the uwsm session:** Hyprland and its launcher, Xwayland, the user `systemd`, `dbus-broker` and `greetd`. It matches process names, which the kernel cuts to 15 characters, so `dbus-broker-launch` shows as `dbus-broker-lau`. Apps uwsm starts stay eligible. In 1.9.0 `--avoid` subtracts 3 GiB from the size, and a process that ends up negative skips the size comparison, so a tiny avoided process was killed while the large one survived. The cost of `--ignore` is that a leak in one of these takes other apps first.
-- **Notifications go over the system bus.** `-n` broadcasts each kill, and `systembus-notify` shows it in the session. Its package installs an XDG autostart entry, which runs as the user service `app-systembus\x2dnotify@autostart.service`. A host without a graphical session only logs.
-- **Any system service can use the same path,** with no sudo rule: `dbus-send --system / net.nuetzlich.SystemNotifications.Notify "string:<title>" "string:<body>"`. ClamAV's `virus-event.sh` does. The notifier sends no urgency, so `swaync/.config/swaync/config.json` raises everything from it to critical.
+- **`-n` broadcasts each kill on the system bus**, and `notify-system.service` shows it in the session; see `.docs/wayland/notify-system.md`. A host without a graphical session only logs.
 - **What was killed:** `journalctl -u earlyoom`.
 
 ## Why not `systemd-oomd`
