@@ -125,8 +125,8 @@ automatically dead; see `.docs/kitty/`.
   cannot opt out of them by omitting a rule:
   - `/etc/sudoers.d/` is validated with `visudo -c -f` *before* anything is
     written, and a pathless `sudo visudo -c` runs after as the gate — `-f`
-    checks syntax only, it does **not** check owner or mode. `sudoers.d/clamav`
-    needs mode `0440`, which git cannot express, so it sits in that package's
+    checks syntax only, it does **not** check owner or mode. A snippet needs
+    mode `0440`, which git cannot express, so it goes in that package's
     `modes` map.
   - `/etc/pam.d/` is placed by `install` to a temp name plus `mv -T`, not by
     `install` directly. `install` is unlink-then-create, and `/etc/pam.d/other`
@@ -135,8 +135,8 @@ automatically dead; see `.docs/kitty/`.
 - **A `.install.toml` path matching no file is an error**, not a silent
   no-op, and so is an unknown key or strategy name, or a mode that is not a
   four-digit octal string like `0440` or `4755`. The mistake this catches is
-  the package-prefixed spelling (`rootfs/etc/sudoers.d/clamav` instead of
-  `etc/sudoers.d/clamav`), which would install that file 0644 and skip its
+  the package-prefixed spelling (`rootfs/etc/sudoers.d/<name>` instead of
+  `etc/sudoers.d/<name>`), which would install that file 0644 and skip its
   validation without a word. A package that declares `sudo` owns its files
   `root:root` unless it says otherwise.
 - **All checks run before the first write**, across every selected package —

@@ -27,6 +27,7 @@ dhcping
 dmenu
 dmidecode
 downgrade
+earlyoom
 efibootmgr
 enchant
 ethtool
@@ -117,6 +118,7 @@ swappy-git
 swayimg
 swaync
 swayosd
+systembus-notify
 systemd-ukify
 tailscale
 tcpdump

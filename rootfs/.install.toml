@@ -2,18 +2,9 @@ target = "/"
 owner = "root:root"
 sudo = true
 
-[modes]
-# sudo refuses a snippet with wider permissions, and git records only the
-# executable bit.
-"etc/sudoers.d/clamav" = "0440"
-
 [[rules]]
 paths = ["etc/pam.d/"]
 write = "atomic"
-
-[[rules]]
-paths = ["etc/sudoers.d/"]
-validate = "sudoers"
 
 # `run` is an argv list, or a string run through `shell -c` (`shell` defaults
 # to "sh"). `sudo` overrides the package's for one command. Each command's
@@ -45,3 +36,7 @@ run = "systemctl cat linux-trackpad-driver.service >/dev/null 2>&1 || exit 0; sy
 # docker.service waits for network-online.target and with it holds up the
 # desktop; the socket starts the daemon on first use instead.
 run = "systemctl cat docker.socket >/dev/null 2>&1 || exit 0; systemctl disable --quiet docker.service && systemctl enable --quiet docker.socket"
+
+[[post]]
+# The package ships its unit disabled, and the daemon reads its options only at start.
+run = "systemctl cat earlyoom.service >/dev/null 2>&1 || exit 0; systemctl enable --quiet earlyoom.service && systemctl restart earlyoom.service"

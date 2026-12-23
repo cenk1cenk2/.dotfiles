@@ -1,0 +1,3 @@
+# Acts once available RAM is at or below 5% and free swap is at or below 10%; both must hold.
+# Every flag is explained in .docs/earlyoom of the dotfiles.
+EARLYOOM_ARGS="-r 3600 -n -m 5 -s 10 --sort-by-rss --ignore '^(Hyprland|start-hyprland|Xwayland|systemd|dbus-broker.*|greetd|tmux.*)$'"
