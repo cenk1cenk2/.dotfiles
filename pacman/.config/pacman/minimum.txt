@@ -84,6 +84,7 @@ nmap
 nuspell
 obs-studio
 obsidian
+openrgb
 openssh
 pamac-aur
 pamixer

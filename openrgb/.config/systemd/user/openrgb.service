@@ -1,0 +1,19 @@
+[Unit]
+Description=OpenRGB server holding the lighting profile of this host
+Documentation=https://openrgb.org
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionPathExists=%h/.config/OpenRGB/profiles/%l.json
+
+[Service]
+Type=simple
+ExecCondition=/bin/sh -c 'command -v openrgb'
+ExecStart=openrgb --server --profile %l
+Restart=on-failure
+RestartSec=3
+# Logging
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=graphical-session.target
