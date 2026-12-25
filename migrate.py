@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import logging
 import os
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -38,7 +39,7 @@ from pathlib import Path
 from typing import Annotated, Self
 
 import click
-from dotlib.cli import create_logger
+from dotlib.cli import attention, create_logger
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -327,8 +328,8 @@ class Context:
         self.verbose = verbose
         self.fonts_removed = False
         self.failures = 0
-        # Commands printed for the operator to run, which this never does.
-        self.manual = 0
+        # What only the operator can do, each a line of why above its command.
+        self.todo: list[str] = []
 
     def run(
         self, *cmd: str, privileged: bool = False, check: bool = True
@@ -355,8 +356,8 @@ class Migration:
 
     A subclass names itself, describes itself in `title`, and implements
     `migrate`, recording each item through `change`, `settled`, `kept` or
-    `note`. The base class turns those into a summary line plus the items worth
-    reading: what changes, what was kept and why, and with -v the rest.
+    `note`. The base class turns those into a summary row with the items worth
+    reading under it: what changes, what was kept and why, and with -v the rest.
     """
 
     name = ""
@@ -404,7 +405,7 @@ class Migration:
 
     @property
     def summary(self) -> str:
-        """One cell for the closing table."""
+        """The counts on this migration's row."""
         colour = "green" if self.ctx.apply else "yellow"
         verb = "done" if self.ctx.apply else "pending"
         parts = []
@@ -414,25 +415,28 @@ class Migration:
             parts.append(f"{len(self.kept_items)} kept")
         if self.settled_items:
             parts.append(f"[dim]{len(self.settled_items)} already done[/]")
-        quiet = "see above" if self.notes else "nothing to do"
+        quiet = "see below" if self.notes else "nothing to do"
         return " · ".join(parts) or f"[dim]{quiet}[/]"
 
-    def report(self) -> int:
-        """A section with what is worth reading, only when there is some."""
-        settled = self.settled_items if self.ctx.verbose else []
-        if self.changes or self.kept_items or self.notes or settled:
+    def report(self, width: int) -> int:
+        """This migration's row, name padded to `width`, its items under it."""
+        if self.advisory:
             console.print()
             console.rule(f"[bold yellow]{escape(self.title)}[/]")
-            colour = "green" if self.ctx.apply else "yellow"
-            marker = "+" if self.ctx.apply else "~"
-            for item in self.changes:
-                console.print(f"[{colour}]{marker}[/] {escape(item)}")
-            for item in self.kept_items:
-                console.print(f"[dim]= kept:[/] {escape(item)}")
-            for item in self.notes:
-                console.print(item)
-            for item in settled:
-                console.print(f"[dim]  {escape(item)}[/]")
+            indent = ""
+        else:
+            console.print(f"[bold]{self.name:<{width}}[/]  {self.summary}")
+            indent = "  "
+        colour = "green" if self.ctx.apply else "yellow"
+        marker = "+" if self.ctx.apply else "~"
+        for item in self.changes:
+            console.print(f"{indent}[{colour}]{marker}[/] {escape(item)}")
+        for item in self.kept_items:
+            console.print(f"{indent}[dim]= kept:[/] {escape(item)}")
+        for item in self.notes:
+            console.print(f"{indent}{item}")
+        for item in self.settled_items if self.ctx.verbose else []:
+            console.print(f"{indent}[dim]  {escape(item)}[/]")
 
         return len(self.changes)
 
@@ -682,12 +686,17 @@ class PackageLists(Migration):
         remove = [p for p in self.ctx.config.packages.removed if p in installed]
 
         if install:
-            self.note(f"run: yay -S --needed {' '.join(install)}")
-            self.ctx.manual += 1
-            self.note(f"[dim]missing per list: {', '.join(missing_by_list)}[/]")
+            self.note(f"[yellow]missing per list:[/] {', '.join(missing_by_list)}")
+            self.ctx.todo += [
+                f"Install {len(install)} missing package(s):",
+                f"  yay -S --needed {' '.join(install)}",
+            ]
         if remove:
-            self.note(f"run: yay -Rns {' '.join(remove)}")
-            self.ctx.manual += 1
+            self.note(f"[yellow]dropped but installed:[/] {', '.join(remove)}")
+            self.ctx.todo += [
+                f"Remove {len(remove)} package(s) the lists dropped:",
+                f"  yay -Rns {' '.join(remove)}",
+            ]
         if not install and not remove:
             self.note("[green]every adopted list is complete[/]")
         self.note(
@@ -741,10 +750,9 @@ class Migrate:
         selected = [m for m in MIGRATIONS if not migrations or m.name in migrations]
         console.rule("[bold yellow]migrate[/]" + ("" if ctx.apply else " (dry run)"))
         changes = 0
-        steps = []
-        for migration in selected:
+        width = max(len(migration.name) for migration in selected)
+        for migration in sorted(selected, key=lambda m: m.advisory):
             step = migration(ctx)
-            steps.append(step)
             # Reported even when a change aborts the run, so what already
             # happened is on screen above the traceback.
             try:
@@ -754,35 +762,21 @@ class Migrate:
                     with console.status(f"Checking: {escape(step.title)}"):
                         step.migrate()
             finally:
-                if not step.advisory:
-                    changes += step.report()
+                changes += step.report(width)
 
-        changing = [step for step in steps if not step.advisory]
-        if changing:
-            console.print()
-            table = Table(show_header=True, header_style="bold", box=None)
-            table.add_column("migration", style="bold")
-            table.add_column("result")
-            for step in changing:
-                table.add_row(step.name, step.summary)
-            console.print(table)
-        for step in steps:
-            if step.advisory:
-                step.report()
-
-        manual = (
-            f"; {ctx.manual} package command(s) above to run by hand"
-            if ctx.manual
-            else ""
-        )
         if not ctx.apply:
             if changes:
-                outcome(
-                    "yellow",
-                    f"{changes} change(s) pending, re-run with -y to apply{manual}",
-                )
+                outcome("yellow", f"{changes} change(s) pending")
+                command = shlex.join([str(REPO / "migrate.py"), "-y", *migrations])
+                ctx.todo = [
+                    f"Apply the {changes} change(s) marked ~ above:",
+                    f"  {command}",
+                    *ctx.todo,
+                ]
             else:
-                outcome("yellow" if manual else "green", f"No cleanup pending{manual}")
+                outcome("green", "No cleanup pending")
+            if ctx.todo:
+                attention(console, *ctx.todo)
             return
 
         # Every -y run, not only one that changed something: a run that removed
@@ -796,12 +790,19 @@ class Migrate:
             outcome(
                 "red", f"{ctx.failures} change(s) failed, see above; {changes} applied"
             )
-            sys.exit(1)
-        if changes:
-            outcome("green", f"{changes} change(s) applied{manual}")
-            console.print("next: [yellow]task deploy:linux[/]")
+        elif changes:
+            outcome("green", f"{changes} change(s) applied")
+            ctx.todo = [
+                "Deploy the current files:",
+                f"  {shlex.join(['task', '-d', str(REPO), 'deploy:linux'])}",
+                *ctx.todo,
+            ]
         else:
-            outcome("yellow" if manual else "green", f"Nothing needed changing{manual}")
+            outcome("green", "Nothing needed changing")
+        if ctx.todo:
+            attention(console, *ctx.todo)
+        if ctx.failures:
+            sys.exit(1)
 
 
 if __name__ == "__main__":

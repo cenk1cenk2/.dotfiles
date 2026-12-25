@@ -17,7 +17,10 @@ case "$LOAD" in
   ;;
 "audio.txt")
   echo "Performing audio specific setup..."
-  sudo usermod -aG realtime "$USER"
+  if ! id -nG "$USER" | grep -qw realtime; then
+    sudo usermod -aG realtime "$USER" &&
+      print -P "\a\n%B%K{yellow}%F{black} ACTION NEEDED %f%k log out and back in to join the realtime group%b"
+  fi
   ;;
 *)
   echo "Nothing to perform additionally."

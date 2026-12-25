@@ -169,6 +169,12 @@ cleaner on output:
   (timelines, before/after comparisons). Add columns, add rows,
   `console.print(table)`.
 - `rich.syntax.Syntax(text, "json")` — highlighted code / config.
+- `dotlib.cli.attention(console, *lines)` — the `ACTION NEEDED` banner and
+  bell for what only the operator can do. Collect those steps while the
+  script runs and print them once, as the very last output: a line saying
+  why, then the complete command to copy. A run that needs nothing prints
+  no banner. Details of a pending change sit directly under the row that
+  counts it, never only behind `-v`.
 
 Log messages still take rich markup (`markup=True` on the
 handler) — keep `log.info("spawn: %s", ...)` plain; use markup

@@ -14,7 +14,10 @@ import subprocess
 import sys
 import threading
 from dataclasses import dataclass
-from typing import IO
+from typing import IO, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from rich.console import Console
 
 # The handler create_logger installed on the root logger, so a second call
 # retunes it instead of stacking another.
@@ -142,6 +145,24 @@ def create_logger(
             root.warning("no trace log: %s", e)
 
     return logging.getLogger(name) if name else root
+
+
+def attention(console: Console, *lines: str) -> None:
+    """A banner and a bell for what only the operator can do, printed last.
+    Soft-wrapped, so a command copies whole."""
+    from rich.rule import Rule
+    from rich.text import Text
+
+    console.bell()
+    console.print()
+    console.print(
+        Rule(
+            Text(" ACTION NEEDED ", style="bold black on yellow"), style="bold yellow"
+        ),
+        Text("\n".join(lines), style="bold"),
+        Rule(style="bold yellow"),
+        soft_wrap=True,
+    )
 
 
 @dataclass

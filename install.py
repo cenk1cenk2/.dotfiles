@@ -39,6 +39,7 @@ import difflib
 import json
 import logging
 import os
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -51,7 +52,7 @@ from pwd import getpwuid
 from typing import Annotated, Literal, Protocol, Self, TextIO
 
 import click
-from dotlib.cli import create_logger
+from dotlib.cli import attention, create_logger
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -261,6 +262,19 @@ class Change:
         if self.owner != owner:
             todo.append(f"chown {self.owner} -> {owner}")
         return todo
+
+    def restore(self, backup: Path) -> str:
+        """The command, run as root, that puts back what was here before."""
+        dest = str(self.entry.dest)
+        if self.kind == "missing":
+            return shlex.join(["rm", "-f", dest])
+        if self.kind == "symlink":
+            return shlex.join(["ln", "-sfn", str(self.link), dest])
+        user, group = str(self.owner).split(":")
+        saved = str(backup / self.entry.source)
+        return shlex.join(
+            ["install", "-m", str(self.mode), "-o", user, "-g", group, saved, dest]
+        )
 
 
 def git(*args: str) -> str:
@@ -1000,9 +1014,12 @@ def install(packages_named: tuple[str, ...], *, dry_run: bool, dirty: bool) -> i
 
     if dry_run:
         run_post(packages, dry_run=True)
-        outcome(
-            "yellow",
-            f"Dry run: {len(pending)} file(s) would change, re-run without -n",
+        outcome("yellow", f"Dry run: {len(pending)} file(s) would change")
+        flags = ["--dirty"] if dirty else []
+        attention(
+            console,
+            f"Install the {len(pending)} file(s) marked ~ above:",
+            f"  {shlex.join([str(REPO / 'install.py'), *flags, *packages_named])}",
         )
         return 0
 
@@ -1065,8 +1082,18 @@ def install(packages_named: tuple[str, ...], *, dry_run: bool, dirty: bool) -> i
         section(f"Verifying {strategy} as installed")
         console.print(f"[dim]{', '.join(p.name for p in contributors)}[/]")
         if not validator(strategy).gate(contributors):
-            log.error("%s is NOT valid; restore from %s now", strategy, backup)
-            outcome("red", f"{strategy} is NOT valid: restore from the backup now")
+            log.error("%s is NOT valid; the backup is in %s", strategy, backup)
+            outcome("red", f"{strategy} is NOT valid")
+            attention(
+                console,
+                "Restore the previous files now, in a root shell without sudo:",
+                "  pkexec bash",
+                *(
+                    f"  {change.restore(backup)}"
+                    for change in pending
+                    if change.entry.rule and change.entry.rule.validate is strategy
+                ),
+            )
             return 1
 
     run_post(packages, dry_run=False)
