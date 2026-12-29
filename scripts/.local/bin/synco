@@ -36,8 +36,10 @@ from typing import ClassVar, Protocol, Self
 from urllib.parse import urlencode
 
 import click
+from dotlib import view
 from dotlib.cli import create_logger, run
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 
@@ -2616,37 +2618,33 @@ class Synco:
 
         return live | {v for v in vendors if str(v) in remote.stdout.split()}
 
-    def summary(self, reports: list[Report]) -> Table:
-        table = Table(box=None)
-        table.add_column("Profile", style="bold")
-        table.add_column("Same", justify="right")
-        table.add_column("Pull", justify="right", style="cyan")
-        table.add_column("Push", justify="right", style="green")
-        table.add_column("Merge", justify="right", style="yellow")
-        table.add_column("Drop", justify="right", style="red")
-        table.add_column("Keep", justify="right", style="blue")
-        table.add_column("Unclaimed", justify="right", style="magenta")
-        table.add_column("Held", justify="right", style="magenta")
-        table.add_column("Conflict", justify="right", style="red")
-        table.add_column("Note")
+    def summary(self, reports: list[Report]) -> list[view.Row]:
+        """One row per profile, naming only the actions that happened."""
+        rows: list[view.Row] = []
         for report in reports:
-            table.add_row(
-                report.profile.name,
-                str(report.count(Action.SAME, Action.SKIP)),
-                str(report.count(Action.PULL)),
-                str(report.count(Action.PUSH)),
-                str(report.count(Action.MERGE)),
-                str(report.count(Action.DROP_LOCAL, Action.DROP_REMOTE)),
-                str(report.count(Action.KEEP)),
-                str(report.count(Action.UNCLAIMED)),
-                str(report.count(Action.HELD)),
-                str(report.count(Action.CONFLICT) + len(report.parked)),
-                report.skipped
-                or (f"refused: {report.refused}" if report.refused else "")
-                or ("capped" if report.capped else ""),
-            )
+            counts = {
+                action: report.count(action)
+                for action in Action
+                if action not in (Action.SAME, Action.SKIP)
+            }
+            counts[Action.CONFLICT] += len(report.parked)
+            cells = [
+                f"[{self.ACTION_STYLES[action]}]{count} {action}[/]"
+                for action, count in counts.items()
+                if count
+            ]
+            if report.skipped:
+                cells.append(f"[dim]○ {escape(report.skipped)}[/]")
+            elif report.refused:
+                cells.append(f"[bold red]● refused: {escape(report.refused)}[/]")
+            elif report.capped:
+                cells.append("[bold red]● capped[/]")
+            elif not cells:
+                cells.append("[green]● up to date[/]")
+            same = report.count(Action.SAME, Action.SKIP)
+            rows.append((report.profile.name, f"[dim]{same} same[/]", "  ".join(cells)))
 
-        return table
+        return rows
 
     def detail(self, report: Report) -> None:
         moving = [s for s in report.steps if s.action not in (Action.SAME, Action.SKIP)]
@@ -2828,8 +2826,7 @@ class Synco:
 
         # Printed at the end as well because rclone's progress meter pushes
         # anything above it off screen on a transfer of any size.
-        self.console.rule("[bold yellow]Done[/]")
-        self.console.print(self.summary(reports))
+        view.section(self.console, "Done", self.summary(reports))
         unclaimed = sum(r.count(Action.UNCLAIMED) for r in reports)
         if unclaimed:
             self.console.print(
@@ -2949,23 +2946,25 @@ class Synco:
     @click.pass_obj
     def cmd_agents_profiles(selected: list[Profile]) -> None:
         """List the profiles synco knows and where their state lives."""
-        table = Table(box=None)
-        table.add_column("Profile", style="bold")
-        table.add_column("Vendor")
-        table.add_column("Root")
-        table.add_column("State")
-        table.add_column("Sweeps")
-        table.add_column("Present")
+        accounts: dict[str, list[view.Row]] = {}
         for profile in selected:
-            table.add_row(
-                profile.name,
-                profile.vendor,
-                str(profile.root),
-                "sqlite export" if profile.vendor is Vendor.OPENCODE else "files",
-                "yes" if profile.sweeps else "no",
-                "yes" if profile.root.is_dir() else "no",
+            notes = [str(profile.vendor)]
+            if profile.vendor is Vendor.OPENCODE:
+                notes.append("sqlite export")
+            if profile.sweeps:
+                notes.append("sweeps")
+            root = str(profile.root)
+            if profile.root.is_relative_to(Path.home()):
+                root = f"~/{profile.root.relative_to(Path.home())}"
+            accounts.setdefault(profile.name.split("/")[0], []).append(
+                (
+                    view.mark(profile.name, profile.root.is_dir()),
+                    f"[yellow]{escape(root)}[/]",
+                    f"[dim]{', '.join(notes)}[/]",
+                )
             )
-        Synco.console.print(table)
+        for account, rows in accounts.items():
+            view.section(Synco.console, account, rows)
 
 
 if __name__ == "__main__":

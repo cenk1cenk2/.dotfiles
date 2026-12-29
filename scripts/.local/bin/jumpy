@@ -28,10 +28,11 @@ from pathlib import Path
 
 import click
 from click.shell_completion import CompletionItem, get_completion_class
+from dotlib import view
 from dotlib.cli import create_logger
 from dotlib.notify import Notification, NotifyChannel
 from rich.console import Console
-from rich.table import Table
+from rich.text import Text
 
 console = Console()
 log = create_logger(False, name="jumpy")
@@ -89,6 +90,30 @@ class DisplayBackend(StrEnum):
     NATIVE = "native"
 
 
+class SoundKind(StrEnum):
+    """Short spellings of the media classes that have a default device."""
+
+    OUTPUT = "output"
+    INPUT = "input"
+    CAMERA = "camera"
+
+    @property
+    def media_class(self) -> str:
+        return {
+            SoundKind.OUTPUT: "Audio/Sink",
+            SoundKind.INPUT: "Audio/Source",
+            SoundKind.CAMERA: "Video/Source",
+        }[self]
+
+    @property
+    def default_key(self) -> str:
+        return f"default.{self.media_class.lower().replace('/', '.')}"
+
+    @property
+    def title(self) -> str:
+        return f"{self.value.capitalize()}s"
+
+
 def _complete_sound(
     ctx: click.Context, param: click.Parameter, incomplete: str
 ) -> list[CompletionItem]:
@@ -98,7 +123,7 @@ def _complete_sound(
     typed = tuple(ctx.params.get("args") or ())
     try:
         if not typed:
-            items = [CompletionItem("ls", help="List available devices and classes")]
+            items = [CompletionItem("ls", help="List available devices")]
             items += [
                 CompletionItem(name, help="media class")
                 for name in Jumpy().sound_class_names()
@@ -147,68 +172,139 @@ class Jumpy:
     DISPLAY_MODULE = "outputs.profiles"
     PROFILES_LUA = Path.home() / ".config/hypr/outputs/profiles.lua"
 
-    def _pw_nodes(self) -> list[dict]:
+    def _pw_dump(self) -> list[dict]:
         log.debug("spawn: pw-dump")
         proc = subprocess.run(["pw-dump"], capture_output=True, text=True, check=True)
         log.debug("pw-dump stderr: %s", proc.stderr.strip())
+
+        return json.loads(proc.stdout)
+
+    @staticmethod
+    def _nodes(dump: list[dict]) -> list[dict]:
+        return [n for n in dump if n.get("type") == "PipeWire:Interface:Node"]
+
+    @staticmethod
+    def _props(node: dict) -> dict:
+        return node.get("info", {}).get("props", {})
+
+    @staticmethod
+    def _defaults(dump: list[dict]) -> set[str]:
+        """The `node.name` of every default device in effect."""
+        keys = {kind.default_key for kind in SoundKind}
+
+        return {
+            entry["value"]["name"]
+            for item in dump
+            if item.get("props", {}).get("metadata.name") == "default"
+            for entry in item.get("metadata", [])
+            if entry["key"] in keys
+        }
+
+    @classmethod
+    def _devices(cls, nodes: list[dict], media_class: str) -> list[dict]:
+        """Nodes of an exact media.class, or of a `SoundKind` and its subclasses."""
+        if media_class not in set(SoundKind):
+            return [n for n in nodes if cls._props(n).get("media.class") == media_class]
+        prefix = SoundKind(media_class).media_class
+
         return [
-            n
-            for n in json.loads(proc.stdout)
-            if n.get("type") == "PipeWire:Interface:Node"
+            node
+            for node in nodes
+            if (cls._props(node).get("media.class") or "").startswith(prefix)
         ]
 
+    @classmethod
+    def _card_names(cls, node: dict) -> list[str]:
+        """The names Home Assistant and profiles.lua send. Devices of one card
+        share them, and the first device wins."""
+        props = cls._props(node)
+
+        return [v for k in ("alsa.card_name", "media.name") if (v := props.get(k))]
+
+    @classmethod
+    def _readable_names(cls, node: dict) -> list[str]:
+        """Names that tell one card's devices apart, the shortest one first."""
+        props = cls._props(node)
+        keys = ("node.nick", "node.description", "node.name")
+
+        return [v for k in keys if (v := props.get(k))]
+
     def sound_ls(self) -> None:
-        table = Table(show_header=True, box=None)
-        table.add_column("media.class", style="bold")
-        table.add_column("alsa.card_name")
-        table.add_column("media.name")
-        for node in self._pw_nodes():
-            props = node.get("info", {}).get("props", {})
-            table.add_row(
-                *(
-                    str(props.get(key, ""))
-                    for key in ("media.class", "alsa.card_name", "media.name")
+        dump = self._pw_dump()
+        nodes, defaults = self._nodes(dump), self._defaults(dump)
+        for kind in SoundKind:
+            rows: list[view.Row] = []
+            for node in self._devices(nodes, kind):
+                names = self._readable_names(node)
+                current = self._props(node).get("node.name") in defaults
+                label = view.mark(names[0] if names else str(node["id"]), current)
+                card = Text(" ".join(self._card_names(node)[:1]), style="dim")
+                levels = (node["info"].get("params", {}).get("Props") or [{}])[0]
+                volumes = levels.get("channelVolumes")
+                if not volumes:
+                    rows.append((label, card))
+                    continue
+                # PipeWire stores the cube of the volume every mixer shows.
+                volume = max(volumes) ** (1 / 3)
+                muted = levels.get("mute")
+                rows.append(
+                    (
+                        label,
+                        view.bar(volume, "red" if muted else "green"),
+                        "[red]muted[/]" if muted else f"[yellow]{volume:.0%}[/]",
+                        card,
+                    )
                 )
-            )
-        console.print(table)
+            view.section(console, kind.title, rows)
 
     def sound_class_names(self) -> list[str]:
-        """Distinct media.class values, in first-seen order."""
-        seen: list[str] = []
-        for node in self._pw_nodes():
-            value = node.get("info", {}).get("props", {}).get("media.class")
-            if value and value not in seen:
-                seen.append(value)
-        return seen
+        """The kinds, then the distinct media.class values in first-seen order."""
+        classes = (
+            self._props(node).get("media.class")
+            for node in self._nodes(self._pw_dump())
+        )
+
+        return list(dict.fromkeys([*SoundKind, *filter(None, classes)]))
 
     def sound_device_names(self, media_class: str) -> list[str]:
-        """Every name `sound_apply` will match for a class, in first-seen order."""
-        seen: list[str] = []
-        for node in self._pw_nodes():
-            props = node.get("info", {}).get("props", {})
-            if props.get("media.class") != media_class:
-                continue
-            for key in ("alsa.card_name", "media.name"):
-                value = props.get(key)
-                if value and value not in seen:
-                    seen.append(value)
-        return seen
+        """Names `sound_apply` will match for a class, the readable ones first."""
+        devices = self._devices(self._nodes(self._pw_dump()), media_class)
+        readable = [name for node in devices for name in self._readable_names(node)[:2]]
+        cards = [name for node in devices for name in self._card_names(node)]
 
-    def sound_apply(self, media_class: str, card_name: str) -> None:
-        for node in self._pw_nodes():
-            props = node.get("info", {}).get("props", {})
-            if props.get("media.class") != media_class:
-                continue
-            if card_name in (props.get("alsa.card_name"), props.get("media.name")):
-                log.debug("spawn: wpctl set-default %s", node["id"])
-                subprocess.run(["wpctl", "set-default", str(node["id"])], check=True)
-                Notification(
-                    f"wireplumber [{media_class}]",
-                    self.AUDIO_ICON,
-                    channel=NotifyChannel.DESKTOP,
-                ).send(card_name)
-                return
-        raise click.ClickException(f"no node matches {media_class!r} + {card_name!r}")
+        return list(dict.fromkeys([*readable, *cards]))
+
+    def sound_find(self, nodes: list[dict], media_class: str, name: str) -> dict:
+        devices = self._devices(nodes, media_class)
+        for node in devices:
+            if name in self._card_names(node):
+                return node
+
+        wanted = name.casefold()
+        found = [
+            node
+            for node in devices
+            if wanted in (known.casefold() for known in self._readable_names(node))
+        ]
+        if len(found) == 1:
+            return found[0]
+        if found:
+            exact = ", ".join(self._props(node)["node.name"] for node in found)
+            raise click.ClickException(f"{name!r} is ambiguous, use one of: {exact}")
+
+        raise click.ClickException(f"no node matches {media_class!r} + {name!r}")
+
+    def sound_apply(self, media_class: str, name: str) -> None:
+        node = self.sound_find(self._nodes(self._pw_dump()), media_class, name)
+        log.debug("spawn: wpctl set-default %s", node["id"])
+        subprocess.run(["wpctl", "set-default", str(node["id"])], check=True)
+        Notification(
+            f"wireplumber [{media_class}]",
+            self.AUDIO_ICON,
+            channel=NotifyChannel.DESKTOP,
+        ).send(name)
+        if console.is_terminal:
+            view.applied(console, f"{media_class} {name}")
 
     def _ensure_native(self) -> Hyprctl:
         # Guard the `require`-driven native paths (reload / switch): fail
@@ -247,9 +343,37 @@ class Jumpy:
         return seen
 
     def display_ls(self, backend: DisplayBackend) -> None:
-        # One per line, deliberately plain: this is the machine-readable list.
-        for name in self.display_profiles(backend):
-            sys.stdout.write(f"{name}\n")
+        profiles = self.display_profiles(backend)
+        # Plain names, one per line, for anything but a terminal.
+        if not console.is_terminal:
+            for name in profiles:
+                sys.stdout.write(f"{name}\n")
+            return
+
+        current = self.display_current() if backend is DisplayBackend.KANSHI else None
+        rows: list[view.Row] = [
+            (view.mark(name, name == current),) for name in profiles
+        ]
+        view.section(console, f"Display profiles ({backend})", rows)
+
+    def display_current(self) -> str | None:
+        """The profile kanshi applied; None when it is not running."""
+        log.debug("spawn: kanshictl status")
+        try:
+            proc = subprocess.run(
+                ["kanshictl", "status"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+        except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+            log.debug("kanshictl status: %s", exc)
+            return None
+        log.debug("kanshictl stderr: %s", proc.stderr.strip())
+        label, _, name = proc.stdout.strip().partition(": ")
+
+        return name if label == "Current profile" else None
 
     def display_reload(self, backend: DisplayBackend) -> None:
         if backend is DisplayBackend.NATIVE:
@@ -304,16 +428,17 @@ class Jumpy:
         """Set the default audio device via wireplumber.
 
         \b
-        jumpy sound ls                              list devices and classes
-        jumpy sound 'Audio/Sink' 'Scarlett 8i6 USB' set the default
+        jumpy sound ls                              list devices
+        jumpy sound output Speaker                  set the default by name
+        jumpy sound 'Audio/Sink' 'Scarlett 8i6 USB' the same by class and card
         """
         match list(args):
             case [] | ["help"]:
                 click.echo(ctx.get_help())
             case ["ls"]:
                 Jumpy().sound_ls()
-            case [media_class, card_name]:
-                Jumpy().sound_apply(media_class, card_name)
+            case [media_class, name]:
+                Jumpy().sound_apply(media_class, name)
             case _:
                 click.echo(ctx.get_help())
                 ctx.exit(2)

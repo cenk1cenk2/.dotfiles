@@ -19,8 +19,10 @@ from urllib.parse import urlsplit
 
 import click
 from click.shell_completion import ZshComplete
+from dotlib import view
 from dotlib.cli import create_logger
 from rich.console import Console
+from rich.markup import escape
 from rich.progress import DownloadColumn, Progress, TransferSpeedColumn
 
 console = Console(stderr=True)
@@ -185,6 +187,8 @@ class Upload:
         options = {"allowedDownloads": str(downloads), "expiryDays": str(expiry)}
         if password:
             options["password"] = password
+        output = Console()
+        uploaded: list[tuple[str, dict]] = []
         try:
             client = Upload(url, token, chunk_mb)
             with Progress(
@@ -196,6 +200,9 @@ class Upload:
             ) as progress:
                 for path in files:
                     info = client.send(path, options, progress)
+                    if output.is_terminal:
+                        uploaded.append((path.name, info))
+                        continue
                     click.echo(f"{path.name}\n  download: {info['UrlDownload']}")
                     if info.get("UrlHotlink"):
                         click.echo(f"  hotlink:  {info['UrlHotlink']}")
@@ -203,6 +210,35 @@ class Upload:
             raise click.ClickException(str(exc)) from exc
         except ValueError:
             raise click.ClickException("Invalid Gokapi request or response.") from None
+        finally:
+            # What did upload is shown even when a later file failed.
+            for name, info in uploaded:
+                Upload.show(output, name, info, options)
+
+    @staticmethod
+    def show(output: Console, name: str, info: dict, options: dict[str, str]) -> None:
+        output.rule(f"[bold yellow]{escape(name)}[/]")
+        for label, key in (("Download", "UrlDownload"), ("Hotlink", "UrlHotlink")):
+            if info.get(key):
+                # Soft-wrapped, so a long URL still copies whole.
+                output.print(
+                    f"[bold]{label:<14}[/]  [cyan]{escape(info[key])}[/]",
+                    soft_wrap=True,
+                )
+        downloads, days = options["allowedDownloads"], options["expiryDays"]
+        view.rows(
+            output,
+            [
+                (
+                    "Downloads",
+                    f"[yellow]{'unlimited' if downloads == '0' else downloads}[/]",
+                ),
+                (
+                    "Expires",
+                    f"[yellow]{'never' if days == '0' else f'in {days} day(s)'}[/]",
+                ),
+            ],
+        )
 
 
 if __name__ == "__main__":

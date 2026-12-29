@@ -14,10 +14,10 @@ from pathlib import Path
 
 import click
 from click.shell_completion import CompletionItem, get_completion_class
+from dotlib import view
 from dotlib.cli import create_logger
 from rich.console import Console
 from rich.prompt import Prompt
-from rich.table import Table
 from rich.text import Text
 
 console = Console()
@@ -170,22 +170,21 @@ class Tunnel:
 
     @staticmethod
     def show_sessions() -> list[str]:
-        table = Table("Session", "Local forwards", "Status", box=None)
+        rows: list[view.Row] = []
         names = []
         for directory in sorted(Tunnel.root.glob("*/")):
             session = Tunnel(directory.name)
             if session.description.is_file():
                 names.append(directory.name)
                 active = session.socket.exists() and session.control("check")
-                table.add_row(
-                    directory.name,
-                    Text(session.description.read_text()),
-                    "[green]active" if active else "[yellow]stale",
+                rows.append(
+                    (
+                        Text(directory.name),
+                        view.mark("active", True) if active else "[yellow]○ stale[/]",
+                        *map(Text, session.description.read_text().split("  ")),
+                    )
                 )
-        if table.row_count:
-            console.print(table)
-        else:
-            console.print("[dim]No managed tunnels.[/]")
+        view.section(console, "SSH tunnels", rows or [("[dim]○ none running[/]",)])
         return names
 
     @staticmethod

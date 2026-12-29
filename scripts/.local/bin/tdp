@@ -11,7 +11,6 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import cache
@@ -20,9 +19,9 @@ from typing import ClassVar, Protocol
 
 import click
 from click.shell_completion import get_completion_class
+from dotlib import view
 from dotlib.cli import create_logger
-from rich.console import Console, RenderableType
-from rich.progress_bar import ProgressBar
+from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
@@ -560,40 +559,18 @@ class Tdp:
 
     def show(self) -> None:
         """One line per fact across every subcommand, which hold the detail."""
-        self.print_section("Power", self.power_rows())
-        self.print_section("CPU", self.cpu_rows())
-        self.print_section("Battery", self.battery_rows())
-        self.print_section("Cooling", self.cooling_rows())
-        self.print_section("GPU", self.gpu_rows())
+        view.section(self.console, "Power", self.power_rows())
+        view.section(self.console, "CPU", self.cpu_rows())
+        view.section(self.console, "Battery", self.battery_rows())
+        view.section(self.console, "Cooling", self.cooling_rows())
+        view.section(self.console, "GPU", self.gpu_rows())
         if shutil.which("hyprctl"):
             try:
-                self.print_section("Screens", self.screen_rows())
+                view.section(self.console, "Screens", self.screen_rows())
             except click.ClickException as exc:
                 self.log.debug("no monitors: %s", exc.format_message())
         if self.vendor() is CpuVendor.AMD:
             self.show_amd()
-
-    def print_section(
-        self, title: str, *groups: list[tuple[RenderableType, ...]]
-    ) -> None:
-        """Label and value rows under one rule; each group aligns its own columns."""
-        if not any(groups):
-            return
-        self.console.rule(f"[bold yellow]{title}[/]")
-        for rows in groups:
-            self.print_rows(rows)
-
-    def print_rows(self, rows: list[tuple[RenderableType, ...]]) -> None:
-        if not rows:
-            return
-        grid = Table.grid(padding=(0, 2))
-        grid.add_column(style="bold", min_width=14)
-        for row in rows:
-            grid.add_row(*row)
-        self.console.print(grid)
-
-    def print_applied(self, what: str) -> None:
-        self.console.print(f"[bold green]● Applied[/] [yellow]{what}[/]")
 
     @staticmethod
     def level_style(share: float) -> str:
@@ -615,31 +592,14 @@ class Tdp:
             case _:
                 return f"[dim]○ {status or 'unknown'}[/]"
 
-    def sleep_row(self, times: RuntimeTimes) -> tuple[RenderableType, ...]:
+    def sleep_row(self, times: RuntimeTimes) -> view.Row:
         awake, asleep, share = times.cells()
 
         return (
             "Slept",
-            self.bar(times.sleep_ratio or 0, "green"),
+            view.bar(times.sleep_ratio or 0, "green"),
             share,
             f"[dim]awake[/] {awake}  [dim]asleep[/] {asleep}",
-        )
-
-    @staticmethod
-    def bar(share: float, style: str) -> ProgressBar:
-        return ProgressBar(
-            total=1,
-            completed=min(max(share, 0), 1),
-            width=24,
-            complete_style=style,
-            finished_style=style,
-        )
-
-    @staticmethod
-    def choices_line(choices: Iterable[str], current: str | None) -> str:
-        return "  ".join(
-            f"[bold green]● {choice}[/]" if choice == current else f"[dim]○ {choice}[/]"
-            for choice in choices
         )
 
     def package_limits(self) -> dict[str, float]:
@@ -650,7 +610,7 @@ class Tdp:
             if (limit.domain_name or "").startswith("package") and limit.microwatts
         }
 
-    def battery_draw_rows(self) -> list[tuple[RenderableType, ...]]:
+    def battery_draw_rows(self) -> list[view.Row]:
         device = self.battery_device()
         capacity = self.read_optional_int(device / "capacity") if device else None
         if device is None or capacity is None:
@@ -666,13 +626,13 @@ class Tdp:
         return [
             (
                 "Battery",
-                self.bar(capacity / 100, self.charge_style(capacity)),
+                view.bar(capacity / 100, self.charge_style(capacity)),
                 f"[yellow]{power:5.1f} W[/]",
                 f"{capacity}% {note}",
             )
         ]
 
-    def power_rows(self) -> list[tuple[RenderableType, ...]]:
+    def power_rows(self) -> list[view.Row]:
         rows = self.battery_draw_rows()
         limits = self.package_limits()
         draw = self.rapl_draw()
@@ -683,7 +643,7 @@ class Tdp:
             rows.append(
                 (
                     label,
-                    self.bar(share, self.level_style(share)),
+                    view.bar(share, self.level_style(share)),
                     f"[yellow]{watts:5.1f} W[/]",
                     note,
                 )
@@ -691,13 +651,13 @@ class Tdp:
 
         return rows
 
-    def cpu_rows(self) -> list[tuple[RenderableType, ...]]:
-        rows: list[tuple[RenderableType, ...]] = []
+    def cpu_rows(self) -> list[view.Row]:
+        rows: list[view.Row] = []
         if self.PROFILE_PATH.exists():
             rows.append(
                 (
                     "Profile",
-                    self.choices_line(
+                    view.choices(
                         self.intel_profile_choices(), self.current_intel_profile()
                     ),
                 )
@@ -715,8 +675,8 @@ class Tdp:
 
         return rows
 
-    def battery_rows(self) -> list[tuple[RenderableType, ...]]:
-        rows: list[tuple[RenderableType, ...]] = []
+    def battery_rows(self) -> list[view.Row]:
+        rows: list[view.Row] = []
         device = self.battery_device()
         if device is None:
             return rows
@@ -738,8 +698,8 @@ class Tdp:
 
         return rows
 
-    def cooling_rows(self) -> list[tuple[RenderableType, ...]]:
-        rows: list[tuple[RenderableType, ...]] = []
+    def cooling_rows(self) -> list[view.Row]:
+        rows: list[view.Row] = []
         temperature = self.cpu_temperature()
         if temperature is not None:
             style = (
@@ -757,8 +717,8 @@ class Tdp:
 
         return rows
 
-    def gpu_rows(self) -> list[tuple[RenderableType, ...]]:
-        rows: list[tuple[RenderableType, ...]] = []
+    def gpu_rows(self) -> list[view.Row]:
+        rows: list[view.Row] = []
         for card in self.gpu_cards():
             rows.append(
                 (
@@ -771,7 +731,7 @@ class Tdp:
 
         return rows
 
-    def screen_rows(self) -> list[tuple[RenderableType, ...]]:
+    def screen_rows(self) -> list[view.Row]:
         return [
             (
                 monitor["name"],
@@ -824,7 +784,7 @@ class Tdp:
         return None
 
     def list_values(self) -> None:
-        rows: list[tuple[RenderableType, ...]] = []
+        rows: list[view.Row] = []
         match self.vendor():
             case CpuVendor.INTEL:
                 current = self.current_intel_profile()
@@ -836,7 +796,7 @@ class Tdp:
                     rows.append((preset, "[dim]AMD RyzenAdj TDP preset[/]"))
                 rows.append(("gfx <clock>", "[dim]AMD RyzenAdj graphics clock[/]"))
 
-        self.print_section("Values for tdp set", rows)
+        view.section(self.console, "Values for tdp set", rows)
 
     def normalize_intel_profile(self, profile: str) -> str:
         choices = self.intel_profile_choices()
@@ -854,8 +814,8 @@ class Tdp:
     def set_intel_profile(self, profile: str) -> None:
         profile = self.normalize_intel_profile(profile)
         self.write_sysfs(self.PROFILE_PATH, f"{profile}\n")
-        self.print_section("CPU", self.cpu_rows())
-        self.print_applied(profile)
+        view.section(self.console, "CPU", self.cpu_rows())
+        view.applied(self.console, profile)
 
     def set_amd_preset(self, preset: str) -> None:
         presets = self.amd_presets()
@@ -866,13 +826,13 @@ class Tdp:
 
         self.run(["sudo", "ryzenadj", *presets[preset]], echo_output=True)
         self.show_amd()
-        self.print_applied(preset)
+        view.applied(self.console, preset)
 
     def set_amd_gfx(self, clock: str) -> None:
         self.amd_presets()
         self.run(["sudo", "ryzenadj", "--gfx-clk", clock], echo_output=True)
         self.show_amd()
-        self.print_applied(f"graphics clock {clock}")
+        view.applied(self.console, f"graphics clock {clock}")
 
     def nvidia_gpu_pci_ids(self) -> list[str]:
         ids: list[str] = []
@@ -1187,7 +1147,7 @@ class Tdp:
             return bool(shutil.which("nvidia-smi"))
         if mode == SmiMode.AUTO:
             note = "[dim]○ skipped, a query keeps the GPU awake; --smi forces it[/]"
-            self.print_rows([("nvidia-smi", note)])
+            view.rows(self.console, [("nvidia-smi", note)])
 
         return False
 
@@ -1199,11 +1159,12 @@ class Tdp:
         # The firmware removes the dGPU from the PCI bus in integrated mode, so its
         # presence is the real mode; bat's BIOS page can show a stale selection.
         mode = "hybrid" if pci_ids else "integrated"
-        self.print_rows(
-            [("Graphics mode", self.choices_line(("hybrid", "integrated"), mode))]
+        view.rows(
+            self.console,
+            [("Graphics mode", view.choices(("hybrid", "integrated"), mode))],
         )
         if not pci_ids:
-            self.print_rows([("GPU", "[dim]○ none on the PCI bus[/]")])
+            view.rows(self.console, [("GPU", "[dim]○ none on the PCI bus[/]")])
             if smi == SmiMode.YES and shutil.which("nvidia-smi"):
                 excluded = self.run(["nvidia-smi", "--list-excluded-gpus"], check=False)
                 if excluded.stdout.strip():
@@ -1245,7 +1206,7 @@ class Tdp:
             else:
                 rtd3, rtd3_note = f"[red]{snapshot.rtd3 or 'unknown'}[/]", ""
             pinning = len(snapshot.pinning_holders)
-            details: list[tuple[RenderableType, ...]] = [
+            details: list[view.Row] = [
                 ("RTD3", rtd3, f"[dim]{rtd3_note}[/]"),
                 ("Power control", f"[yellow]{snapshot.control or '?'}[/]", ""),
                 (
@@ -1258,13 +1219,14 @@ class Tdp:
                 drain = self.nvidia_drain_state(snapshot.pci_id)
                 details.append(("Drain", Text(drain), ""))
             name = Text(self.pci_device_name(snapshot.pci_id) or "?")
-            self.print_rows([("GPU", name, f"[dim]{snapshot.pci_id}[/]")])
+            view.rows(self.console, [("GPU", name, f"[dim]{snapshot.pci_id}[/]")])
             state = self.runtime_state(snapshot.runtime_status)
-            self.print_rows(
-                [("State", state, f"[dim]{snapshot.power_state or '?'}[/]")]
+            view.rows(
+                self.console,
+                [("State", state, f"[dim]{snapshot.power_state or '?'}[/]")],
             )
-            self.print_rows([self.sleep_row(snapshot.times)])
-            self.print_rows(details)
+            view.rows(self.console, [self.sleep_row(snapshot.times)])
+            view.rows(self.console, details)
             if snapshot.fine and snapshot.runtime_status == "active":
                 self.console.print(
                     "[dim]Open handles hold no power ref in fine-grained RTD3, so an "
@@ -1290,13 +1252,13 @@ class Tdp:
         self.set_nvidia_power_auto(gpu_pci_id)
         self.set_nvidia_drain(gpu_pci_id, True)
         self.show_nvidia(gpu_pci_id, smi=SmiMode.YES)
-        self.print_applied(f"{gpu_pci_id} draining")
+        view.applied(self.console, f"{gpu_pci_id} draining")
 
     def undrain_nvidia(self, pci_id: str | None = None) -> None:
         gpu_pci_id = self.nvidia_gpu_pci_id(pci_id)
         self.set_nvidia_drain(gpu_pci_id, False)
         self.show_nvidia(gpu_pci_id, smi=SmiMode.YES)
-        self.print_applied(f"{gpu_pci_id} not draining")
+        view.applied(self.console, f"{gpu_pci_id} not draining")
 
     def remove_nvidia(self, pci_id: str | None = None) -> None:
         gpu_pci_id = self.nvidia_gpu_pci_id(pci_id)
@@ -1337,7 +1299,7 @@ class Tdp:
             )
             raise click.ClickException(f"Failed to remove NVIDIA GPU: {exc}") from exc
 
-        self.print_applied(f"{gpu_pci_id} removed")
+        view.applied(self.console, f"{gpu_pci_id} removed")
         self.show_nvidia()
 
     def discover_nvidia(self) -> None:
@@ -1436,7 +1398,8 @@ class Tdp:
                     f"  [dim]subsystem[/] "
                     f"{card.subsystem_vendor_id}:{card.subsystem_device_id}"
                 )
-            self.print_section(
+            view.section(
+                self.console,
                 f"{card.name}: {card.vendor} {card.short_model}",
                 [
                     (
@@ -1462,12 +1425,13 @@ class Tdp:
             except ValueError, ZeroDivisionError:
                 # nvidia-smi reports what a GPU does not support as "[N/A]".
                 share = 0.0
-            self.print_section(
+            view.section(
+                self.console,
                 "NVIDIA power",
                 [
                     (
                         "Draw",
-                        self.bar(share, self.level_style(share)),
+                        view.bar(share, self.level_style(share)),
                         Text(f"{draw} W", style="yellow"),
                         Text(f"of {limit} W", style="dim"),
                     )
@@ -1494,18 +1458,18 @@ class Tdp:
             ],
             check=False,
         )
-        apps: list[tuple[RenderableType, ...]] = []
+        apps: list[view.Row] = []
         for line in proc.stdout.splitlines():
             fields = [field.strip() for field in line.split(",")]
             if len(fields) == 3:
                 pid, process, memory = fields
                 apps.append((pid, Text(process), Text(f"{memory} MiB", style="yellow")))
-        self.print_section("NVIDIA compute apps", apps)
+        view.section(self.console, "NVIDIA compute apps", apps)
 
     def show_gpu(self, smi: SmiMode = SmiMode.AUTO) -> None:
         cards = self.gpu_cards()
         if not cards:
-            self.print_section("GPU", [("Cards", "[dim]○ none found[/]")])
+            view.section(self.console, "GPU", [("Cards", "[dim]○ none found[/]")])
             return
 
         # Every reading above comes from sysfs, so the holder scan and the card
@@ -1743,7 +1707,7 @@ class Tdp:
         return current, choices
 
     def show_battery(self) -> None:
-        limits: list[tuple[RenderableType, ...]] = []
+        limits: list[view.Row] = []
         backend = self.detect_battery_backend()
         if backend is None:
             limits.append(("Limit", "[dim]○ no charge-limit interface[/]"))
@@ -1762,24 +1726,24 @@ class Tdp:
         device = self.battery_device()
         # The bar above already carries these.
         drawn = ("Charge", "Status", "Power draw")
-        details: list[tuple[RenderableType, ...]] = [
+        details: list[view.Row] = [
             (field, Text(value, style="yellow"))
             for field, value in (self.battery_details(device) if device else [])
             if field not in drawn
         ]
-        self.print_section("Battery", self.battery_draw_rows(), details)
-        self.print_section("Charging", limits)
-        self.print_section("Peripheral batteries", self.peripheral_rows())
+        view.section(self.console, "Battery", self.battery_draw_rows(), details)
+        view.section(self.console, "Charging", limits)
+        view.section(self.console, "Peripheral batteries", self.peripheral_rows())
 
-    def peripheral_rows(self) -> list[tuple[RenderableType, ...]]:
-        rows: list[tuple[RenderableType, ...]] = []
+    def peripheral_rows(self) -> list[view.Row]:
+        rows: list[view.Row] = []
         for battery in self.peripheral_batteries():
             digits = re.match(r"\d+", battery.percentage)
             percent = int(digits[0]) if digits else 0
             rows.append(
                 (
                     Text(battery.model),
-                    self.bar(percent / 100, self.charge_style(percent)),
+                    view.bar(percent / 100, self.charge_style(percent)),
                     Text(battery.percentage, style="yellow"),
                     Text(f"{battery.kind}, {battery.state}, {battery.via}", "dim"),
                 )
@@ -1787,10 +1751,10 @@ class Tdp:
 
         return rows
 
-    def charge_mode_row(self, device: Path) -> tuple[RenderableType, ...]:
+    def charge_mode_row(self, device: Path) -> view.Row:
         current, choices = self.parse_charge_types(device)
 
-        return "Charge mode", self.choices_line(choices, current)
+        return "Charge mode", view.choices(choices, current)
 
     def show_charge_types(self) -> None:
         device = self.charge_types_device()
@@ -1799,7 +1763,7 @@ class Tdp:
                 "This battery has no charge-type (charge_types) control."
             )
 
-        self.print_section("Charging", [self.charge_mode_row(device)])
+        view.section(self.console, "Charging", [self.charge_mode_row(device)])
 
     def set_charge_type(self, value: str) -> None:
         device = self.charge_types_device()
@@ -1818,22 +1782,22 @@ class Tdp:
 
         self.write_sysfs(device / "charge_types", f"{canonical}\n")
         self.show_battery()
-        self.print_applied(f"charge mode {canonical}")
+        view.applied(self.console, f"charge mode {canonical}")
 
     def battery_on(self) -> None:
         summary = self.battery_backend().apply_on()
         self.show_battery()
-        self.print_applied(f"charge limit {summary}")
+        view.applied(self.console, f"charge limit {summary}")
 
     def battery_off(self) -> None:
         summary = self.battery_backend().apply_off()
         self.show_battery()
-        self.print_applied(f"charge limit {summary}")
+        view.applied(self.console, f"charge limit {summary}")
 
     def battery_limit(self, end: int, start: int | None) -> None:
         summary = self.battery_backend().apply_limit(end, start)
         self.show_battery()
-        self.print_applied(f"charge limit {summary}")
+        view.applied(self.console, f"charge limit {summary}")
 
     def is_lenovo(self) -> bool:
         return "lenovo" in (self.read_optional(self.DMI_VENDOR_PATH) or "").lower()
@@ -1895,19 +1859,19 @@ class Tdp:
 
         current = self.fan_mode_label(self.read_optional(path))
         modes = self.fan_modes()
-        rows: list[tuple[RenderableType, ...]] = [
+        rows: list[view.Row] = [
             (
                 "" if index else "Mode",
-                self.choices_line((label,), current),
+                view.choices((label,), current),
                 f"[dim]{value}[/]",
             )
             for index, (value, label) in enumerate(modes.items())
         ]
         if current not in modes.values():
             rows.append(("", f"[bold green]● {current}[/]", ""))
-        self.print_section("Fan", rows, self.fan_speed_rows())
+        view.section(self.console, "Fan", rows, self.fan_speed_rows())
 
-    def fan_speed_rows(self) -> list[tuple[RenderableType, ...]]:
+    def fan_speed_rows(self) -> list[view.Row]:
         return [
             ("Fan speed", f"[yellow]{rpm} RPM[/] [dim]{label}[/]")
             for label, rpm in self.fan_rpms()
@@ -1928,7 +1892,7 @@ class Tdp:
 
         self.write_sysfs(path, f"{num}\n")
         self.show_fan()
-        self.print_applied(f"fan mode {modes[num]}")
+        view.applied(self.console, f"fan mode {modes[num]}")
 
     def hyprland_monitors(self) -> list[dict]:
         proc = self.run(["hyprctl", "-j", "monitors"])
@@ -1941,7 +1905,7 @@ class Tdp:
 
     def show_screen(self) -> None:
         rows = self.screen_rows() or [("Monitors", "[dim]○ none reported[/]")]
-        self.print_section("Screens", rows)
+        view.section(self.console, "Screens", rows)
 
     def set_dpms(self, on: bool, monitor: str | None) -> None:
         # 0.55+ parses `dispatch` as a Lua expr — the legacy `dpms off`
@@ -1952,7 +1916,7 @@ class Tdp:
         args = f'"{state}"' + (f', "{monitor}"' if monitor else "")
         self.run(["hyprctl", "dispatch", f"hl.dsp.dpms({args})"])
         self.show_screen()
-        self.print_applied(f"{monitor or 'all monitors'} {state}")
+        view.applied(self.console, f"{monitor or 'all monitors'} {state}")
 
     @staticmethod
     def read_optional(path: Path) -> str | None:

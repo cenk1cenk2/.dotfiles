@@ -28,9 +28,10 @@ from pathlib import Path
 
 import click
 from click.shell_completion import CompletionItem, get_completion_class
+from dotlib import view
 from dotlib.cli import create_logger
 from rich.console import Console
-from rich.table import Table
+from rich.markup import escape
 
 console = Console()
 log = create_logger(False, name="kf")
@@ -332,19 +333,20 @@ class Kf:
                 sys.stdout.write(f"{context['name']}\n")
             return
 
-        table = Table(title=str(kubeconfig.path), title_justify="left")
-        for column in ("", "context", "cluster", "user", "namespace"):
-            table.add_column(column)
+        rows: list[view.Row] = []
         for context in contexts:
-            entry = context["context"]
-            table.add_row(
-                "*" if context["name"] == config.get("current-context") else "",
-                context["name"],
-                entry.get("cluster", ""),
-                entry.get("user", ""),
-                entry.get("namespace", ""),
-            )
-        console.print(table)
+            name, entry = context["name"], context["context"]
+            # A cluster or user named like its context says nothing new.
+            details = [
+                f"[dim]{key}[/] [yellow]{escape(value)}[/]"
+                for key in ("cluster", "user", "namespace")
+                if (value := entry.get(key)) and value != name
+            ]
+            current = name == config.get("current-context")
+            rows.append((view.mark(name, current), "  ".join(details)))
+        view.section(
+            console, str(kubeconfig.path), rows or [("[dim]○ no contexts[/]",)]
+        )
 
     @cli.command("rm")
     @click.argument(
@@ -404,12 +406,13 @@ class Kf:
             if readonly
             else _plain() as rancher
         ):
-            table = Table()
-            table.add_column("cluster")
-            table.add_column("id")
-            for name, cluster_id in sorted(rancher.clusters().items()):
-                table.add_row(name, cluster_id)
-            console.print(table)
+            rows: list[view.Row] = [
+                (escape(name), f"[dim]{escape(cluster_id)}[/]")
+                for name, cluster_id in sorted(rancher.clusters().items())
+            ]
+            view.section(
+                console, "Rancher clusters", rows or [("[dim]○ no clusters[/]",)]
+            )
 
     @rancher.command("extract")
     @click.argument("clusters", nargs=-1, shell_complete=_complete_clusters)

@@ -116,6 +116,10 @@
   and `display` take `nargs=-1` and match on the operands instead of
   declaring proper click subcommands. Do not "tidy" them into
   `jumpy sound set ...`; that breaks automations in another repo.
+  `jumpy sound` also takes `output` / `input` / `camera` for the class and a
+  device's readable name. The card and media names those callers send are
+  matched first, first device wins, so a readable name never changes what an
+  existing call selects.
 
 ## Logging: rich, stderr for traces
 
@@ -161,6 +165,10 @@ For the interactive bucket, use rich directly instead of stuffing
 markup into `log.info` strings. It composes better and reads
 cleaner on output:
 
+- `dotlib.view` — the shared look for status and listing output:
+  `section(console, title, *rows)` for a yellow rule over aligned rows,
+  `bar`, and `mark` / `choices` for a green `●` on what is current and a dim
+  `○` on the rest. Use it before building a `Table` by hand.
 - `console.rule("[bold yellow]Section[/]")` — horizontal divider
   with a title. Better than `log.info("── Section ──")`.
 - `console.print(f"key: [bold]{value}[/]")` — key-value prose,
