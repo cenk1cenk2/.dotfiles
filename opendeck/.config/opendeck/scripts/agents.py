@@ -48,6 +48,7 @@ class AgentsPlugin(Plugin):
     AGENTS_SECONDS = 2.0
     WALK_SECONDS = 15.0
     URGENT = "#e06c75"
+    RECORDING = "#e5c07b"
     PICKER_TILE = "#c678dd"
     WAITING_TILE = "#d19a66"
     SESSIONS_TILE = "#56b6c2"
@@ -85,12 +86,12 @@ class AgentsPlugin(Plugin):
         # Amp dictating is Amp holding a capture stream open, however the take
         # was started, so the key never trusts its own memory of it.
         self.capturing = Capturing()
-        # The picker's tile, and the same in the STT keys' live red for while
+        # The picker's tile, and the same in the STT keys' live yellow for while
         # Amp records; built once, since the deck redraws every poll.
         picker = (self.ICONS / "picker.svg").read_text()
         self.picker_images = (
             self.uri(picker),
-            self.uri(picker.replace(self.PICKER_TILE, self.URGENT)),
+            self.uri(picker.replace(self.PICKER_TILE, self.RECORDING)),
         )
 
     def poll(self) -> None:

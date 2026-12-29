@@ -662,9 +662,9 @@ class AmpHooks:
 class Stt:
     ICON = "audio-input-microphone"
     NOTIFICATION = Notification("STT", ICON, OsdIcon.MIC)
-    # Red while the microphone is live, the one phase worth noticing at a glance.
+    # Yellow while the microphone is live, the one phase worth noticing at a glance.
     LISTENING = Status(
-        "listening", "audio-input-microphone-symbolic", "#e06c75", "#17191e"
+        "listening", "audio-input-microphone-symbolic", "#e5c07b", "#17191e"
     )
     TRANSCRIBING = Status("transcribing", "emblem-synchronizing-symbolic")
     ENRICHING = Status("enriching", "document-edit-symbolic")

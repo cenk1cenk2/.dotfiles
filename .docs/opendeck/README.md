@@ -122,6 +122,14 @@
   source-output events through `pulsectl` and keeps the binaries holding a
   capture stream open; Amp dictating shows up as `amp-desktop`. A take started
   or stopped in the app itself is seen like one from the deck: while Amp
-  records, the agents key draws its tile in the live red the STT keys use, and
-  both its press and hold stop and send the take, marked as overridden for
+  records, the agents key draws its tile in the live yellow the STT keys use,
+  and both its press and hold stop and send the take, marked as overridden for
   `amp`.
+- **Dictation is yellow while it records, red while paused and orange while it
+  works**, on the deck's STT tiles and the stt waybar module.
+- **Amp does not expose a voice call's mute, nor whether it is in a call or a
+  dictation.** Mute only sets `track.enabled = false` in the page, so the
+  capture stream stays open and uncorked, and both modes can hold a playback
+  stream. A muted call therefore shows as recording. The page labels its button
+  "Turn Microphone On" while muted, so the accessibility tree may carry the
+  state, but Amp does not publish one as started here; untested.

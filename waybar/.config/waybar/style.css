@@ -190,11 +190,11 @@ widget > box > label {
 }
 
 #custom-stt.recording {
-  background-color: @error_color;
+  background-color: @warning_color;
 }
 
 #custom-stt.working {
-  background-color: @warning_color;
+  background-color: #d19a66;
 }
 
 #custom-stt.output {
@@ -202,7 +202,7 @@ widget > box > label {
 }
 
 #custom-stt.paused {
-  background-color: @bg_color_900;
+  background-color: @error_color;
 }
 
 #custom-tts {

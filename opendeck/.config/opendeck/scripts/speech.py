@@ -11,6 +11,7 @@ from enum import IntEnum, StrEnum
 
 from deck import NO_OVERRIDE, Key, Override, Plugin, command
 from dotlib.microphone import Capturing
+from hyprland import Focus, Hyprland
 
 
 class Session(StrEnum):
@@ -74,8 +75,8 @@ class SpeechPlugin(Plugin):
         "a=$(hyprctl -j activewindow | jq -r .address)"
         ' && ~/.config/hypr/scripts/send-key.py "address:$a"'
     )
-    # speech.py's stt kill cancels Amp's desktop take while it records and no
-    # take of ours runs; the keys' hold says so.
+    # speech.py hands stt to Amp's desktop app while it records or has focus and
+    # no take of ours runs; the keys say so.
     AMP = "amp-desktop"
     KEY = SpeechKey
 
@@ -90,6 +91,7 @@ class SpeechPlugin(Plugin):
         self.tts_claimed_at = 0.0
         self.tts_seen = False
         self.capturing = Capturing()
+        self.focus = Focus(Hyprland())
 
     @staticmethod
     def status(session: Session) -> dict | None:
@@ -207,18 +209,25 @@ class SpeechPlugin(Plugin):
                 )
 
     def override(self, key: SpeechKey) -> Override:
-        """The hold's kill cancels Amp's take while it records and no take of
-        ours runs; only the hold is marked, as only the kill is overridden."""
+        """With no take of ours running, the toggle drives Amp while it records
+        or has focus, and the hold's kill cancels Amp's take while it records.
+        A pause only ever reaches a take of ours, so its press stays unmarked."""
         # Action first: a paste key carries no session.
         if (
             key.action not in (Action.TOGGLE, Action.PAUSE)
             or key.session != Session.STT
             or self.states.get(Session.STT) is not None
-            or self.AMP not in self.capturing
         ):
             return NO_OVERRIDE
 
-        return Override(hold="amp")
+        recording = self.AMP in self.capturing
+        toggles = key.action == Action.TOGGLE and (
+            recording or self.focus.window_class == self.AMP
+        )
+
+        return Override(
+            press="amp" if toggles else None, hold="amp" if recording else None
+        )
 
     def holds(self, key: SpeechKey) -> bool:
         return key.action in (Action.TOGGLE, Action.PAUSE, Action.SEEK, Action.PASTE)
