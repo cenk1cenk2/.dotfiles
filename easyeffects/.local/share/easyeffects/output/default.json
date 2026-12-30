@@ -210,7 +210,7 @@
       "oversampling": "True Peak/24 bit",
       "dithering": "None",
       "sidechain-type": "Internal",
-      "sidechain-preamp": -80.01
+      "sidechain-preamp": 0.0
     },
     "plugins_order": ["equalizer#0", "limiter#0"]
   }
