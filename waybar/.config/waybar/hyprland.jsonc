@@ -76,8 +76,8 @@
   "custom/pacman": {
     "format": "󰏔 {}",
     "interval": 1800,
-    "exec-if": "[ $(pamac checkupdates -q | wc -l) -gt 0 ]",
-    "exec": "pamac checkupdates -q | wc -l",
+    "exec-if": "[ $({ checkupdates; yay -Qua; } 2>/dev/null | wc -l) -gt 0 ]",
+    "exec": "{ checkupdates; yay -Qua; } 2>/dev/null | wc -l",
     "on-click": "pamac-manager --updates; waybar-signal.sh pacman",
     "signal": 14,
   },

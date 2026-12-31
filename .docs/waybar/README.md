@@ -29,3 +29,8 @@
 - Custom module `signal` numbers come from `waybar-signal.sh`, which
   is the whole map: a module whose number is missing there is never
   poked and only refreshes on its `interval`.
+
+- **`custom/pacman` must never take the pacman lock.** `waybar.hook` pokes
+  it after every transaction, while yay may still have a `pacman -D` to run.
+  `pamac checkupdates` locks `/var/lib/pacman/db.lck` and makes that fail
+  with "unable to lock database"; `checkupdates` and `yay -Qua` do not.
